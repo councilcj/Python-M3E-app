@@ -90,6 +90,11 @@ s2, n = re.subn(r"\[build-system\].*?(?=\n\[)", block, s, count=1, flags=re.S)
 assert n == 1, "pyproject.toml [build-system] not found"
 open("pyproject.toml", "w").write(s2)
 PY
+  # setup.py picks -mavx2 from the build HOST's platform.machine() (x86_64 here), which clang
+  # rejects for aarch64. The *_avx2.c files must still be compiled (they become stubs without
+  # __AVX2__ and define _pg_has_avx2() == 0), so only switch the flag off.
+  grep -q 'should_use_avx2 = True' setup.py || die "setup.py layout changed; update AVX2 patch"
+  sed -i 's/should_use_avx2 = True/should_use_avx2 = False/' setup.py
   # setup.py skips auto-config when a `Setup` file exists. SDL2-only modules; no font/mixer/image.
   # Chaquopy's compiler wrapper drops -I/-L dirs outside the build tree, so stage SDL2 inside the
   # source tree (copied into the build dir) and refer to it by relative path.
@@ -97,7 +102,6 @@ PY
   cp -r "$SDL/include/SDL2" sdl2/include/
   cp "$(find "$SDL" -name libSDL2.so | head -1)" sdl2/lib/
   sed -e "s|{sdl_includes}|-Isdl2/include/SDL2 -Lsdl2/lib|g" buildconfig/Setup.Android.SDL2.in \
-    | sed -E 's# src_c/simd_[a-z0-9_]*avx2\.c##g' \
     | grep -vE '\$\((FONT|IMAGE|MIXER|FREETYPE|PORTMIDI|PORTTIME)\)' \
     | grep -vE '^(FONT|IMAGE|MIXER|FREETYPE)[[:space:]]*=' > Setup
   ! grep -q '{' Setup || die "unresolved placeholder in generated Setup"
