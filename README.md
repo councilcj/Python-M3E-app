@@ -21,14 +21,14 @@ Room, error parser, CI).
 - No fallback: if SDL's Android path doesn't work here, the milestone fails.
 
 ## Prerequisites
-Linux x86_64 host, JDK 17, Android SDK with NDK `27.2.12479018` (r27c) and CMake `3.22.1`,
+Linux x86_64 host, JDK 17, Android SDK with NDK `27.3.13750724` (r27d) and CMake `3.22.1`,
 `python3.12` (Chaquopy needs the build Python to match the app's 3.12), `cmake`, `ninja`, `git`,
 and a physical arm64 device with USB debugging.
 
 ## Build and install
 ```bash
 export ANDROID_HOME=$HOME/Android/Sdk
-export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018
+export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724
 
 ./wheel/build-wheel.sh          # libSDL2.so -> jniLibs, wheel -> app/wheelhouse (see wheel/README.md)
 ./gradlew assembleDebug -PbuildPython="$(command -v python3.12)"

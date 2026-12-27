@@ -8,8 +8,8 @@ plugins {
 android {
     namespace = "com.councilcj.pygamespike"
     compileSdk = 34
-    // r27c. Must match the NDK used by wheel/build-wheel.sh (see wheel/versions.lock).
-    ndkVersion = "27.2.12479018"
+    // r27d: the NDK Chaquopy 17.0.0's build-wheel tool pins; SDL2 and the wheel must use the same one.
+    ndkVersion = "27.3.13750724"
 
     defaultConfig {
         applicationId = "com.councilcj.pygamespike"

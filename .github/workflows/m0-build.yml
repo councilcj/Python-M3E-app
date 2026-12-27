@@ -33,19 +33,19 @@ jobs:
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           {
             yes | "$SDKM" --licenses >/dev/null || true
-            "$SDKM" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-            sudo apt-get update && sudo apt-get install -y ninja-build
+            "$SDKM" "platforms;android-34" "build-tools;34.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
+            sudo apt-get update && sudo apt-get install -y ninja-build patchelf patch wget
           } 2>&1 | tee sdk-setup.log
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Build SDL2 + pygame-ce wheel
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
           ./wheel/build-wheel.sh 2>&1 | tee wheel-build.log
 
       - name: Build debug APK
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
           ./gradlew assembleDebug -PbuildPython="$(command -v python3.12)" --stacktrace 2>&1 | tee gradle-build.log
 
       - name: Surface errors as annotations

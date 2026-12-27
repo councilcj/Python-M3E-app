@@ -2,8 +2,8 @@
 # resolved in the authoring sandbox (no NDK/Maven/Gradle access). Confirm on your machine.
 PYTHON_VERSION=3.12
 CHAQUOPY_VERSION=17.0.0                 # confirmed to exist + support 3.12 via release notes
-CHAQUOPY_TAG=v17.0.0
-NDK_REVISION=27.2.12479018              # r27c -- authored; confirm vs chaquopy server/pypi at the tag
+CHAQUOPY_TAG=17.0.0              # tags have NO 'v' prefix (confirmed via ls-remote)
+NDK_REVISION=27.3.13750724              # r27d: pinned by Chaquopy 17.0.0 target/android-env.sh (confirmed in source)
 ANDROID_PLATFORM=android-26
 ANDROID_ABI=arm64-v8a
 SDL2_TAG=release-2.30.11

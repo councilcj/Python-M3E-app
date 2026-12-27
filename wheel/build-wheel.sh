@@ -3,7 +3,7 @@
 # into app/wheelhouse. UNVERIFIED: authored in a sandbox with no NDK access; never executed.
 # Run on Linux x86_64. Needs: git curl cmake ninja python3.12 and an NDK (see versions.lock).
 #
-#   export ANDROID_NDK_HOME=$HOME/Android/Sdk/ndk/27.2.12479018
+#   export ANDROID_NDK_HOME=$HOME/Android/Sdk/ndk/27.3.13750724
 #   ./wheel/build-wheel.sh            # all stages
 #   STAGE=sdl2 ./wheel/build-wheel.sh # one of: preflight sdl2 pygame verify
 set -euo pipefail
@@ -20,7 +20,7 @@ NDK="${ANDROID_NDK_HOME:-}"
 LLVM_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 
 preflight() {
-  for t in git curl cmake ninja python3.12 sha256sum unzip; do
+  for t in git curl cmake ninja python3.12 sha256sum unzip wget patch patchelf; do
     command -v "$t" >/dev/null || die "missing tool: $t"
   done
   [[ -d "$NDK" ]] || die "set ANDROID_NDK_HOME to an NDK install (want $NDK_REVISION)"
@@ -68,14 +68,71 @@ build_sdl2() {
 build_pygame() {
   fetch
   [[ -d "$WORK/sdl2-install/include/SDL2" ]] || die "run the sdl2 stage first"
-  cd "$WORK/chaquopy/server/pypi"
-  rm -rf packages/pygame-ce && cp -r "$ROOT/wheel/recipe/pygame-ce" packages/pygame-ce
-  export SDL2_PREFIX="$WORK/sdl2-install"
-  # UNVERIFIED invocation: check `server/pypi/README.md` at $CHAQUOPY_TAG for the exact flags,
-  # how it obtains its NDK/target Python, and where it writes wheels (expected: ./dist/).
-  python3.12 build-wheel.py --python "$PYTHON_VERSION" --abi "$ANDROID_ABI" packages/pygame-ce
-  whl="$(ls -t dist/pygame-ce/pygame_ce-*.whl dist/pygame_ce-*.whl 2>/dev/null | head -1)"
-  [[ -n "$whl" ]] || die "no wheel found under server/pypi/dist"
+  [[ -n "${ANDROID_HOME:-}" ]] || die "set ANDROID_HOME (Chaquopy's tool installs/uses its pinned NDK there)"
+  SDL="$WORK/sdl2-install"
+
+  # 1. pygame-ce source, patched for a legacy (non-meson) build. pygame-ce 2.5.2's meson.build
+  #    calls error() on Android, and Chaquopy's build-wheel always goes through PEP 517.
+  cd "$WORK"
+  [[ -f pygame-ce.tgz ]] || curl -fsSL -o pygame-ce.tgz \
+      "https://github.com/pygame-community/pygame-ce/archive/refs/tags/$PYGAME_CE_VERSION.tar.gz"
+  echo "$PYGAME_CE_TARBALL_SHA256  pygame-ce.tgz" | sha256sum -c -
+  rm -rf pygame-ce-src && mkdir pygame-ce-src && tar xzf pygame-ce.tgz -C pygame-ce-src --strip-components=1
+  cd pygame-ce-src
+  cat > pyproject.toml <<'PYP'
+[build-system]
+requires = ["setuptools", "wheel", "cython<=3.0.11"]
+build-backend = "setuptools.build_meta:__legacy__"
+PYP
+  # setup.py skips auto-config when a `Setup` file exists. SDL2-only modules; no font/mixer/image.
+  sed -e "s|{sdl_includes}|-I$SDL/include/SDL2 -L$SDL/lib|g" buildconfig/Setup.Android.SDL2.in \
+    | grep -vE '\$\((FONT|IMAGE|MIXER|FREETYPE|PORTMIDI|PORTTIME)\)' \
+    | grep -vE '^(FONT|IMAGE|MIXER|FREETYPE)[[:space:]]*=' > Setup
+  ! grep -q '{' Setup || die "unresolved placeholder in generated Setup"
+
+  # 2. Chaquopy recipe (local source path, explicit python host requirement).
+  R="$WORK/recipe/pygame-ce"; rm -rf "$R"; mkdir -p "$R"
+  cat > "$R/meta.yaml" <<YML
+package:
+  name: pygame-ce
+  version: "$PYGAME_CE_VERSION"
+source:
+  path: $WORK/pygame-ce-src
+build:
+  number: 0
+  script_env:
+    - PYGAME_ANDROID=1
+requirements:
+  host:
+    - python
+YML
+
+  # 3. Chaquopy's target Python (from Maven Central) and build-tool deps.
+  cd "$WORK/chaquopy"
+  if [[ ! -d maven/com/chaquo/python/target ]]; then
+    ver="$(python3.12 - <<'PY'
+import re, urllib.request
+req = urllib.request.Request("https://repo.maven.apache.org/maven2/com/chaquo/python/target/maven-metadata.xml",
+                             headers={"User-Agent": "Mozilla/5.0"})
+vs = re.findall(r"<version>(3\.12\.[^<]+)</version>", urllib.request.urlopen(req).read().decode())
+print(vs[-1])
+PY
+)"
+    echo "target Python: $ver"
+    target/download-target.sh "maven/com/chaquo/python/target/$ver"
+  fi
+  python3.12 -m venv "$WORK/venv"
+  # shellcheck disable=SC1091
+  source "$WORK/venv/bin/activate"
+  # PyYAML 6.0 (pinned upstream) does not build on 3.12; relax only that pin.
+  sed 's/^PyYAML==.*/PyYAML>=6.0.1/' server/pypi/requirements.txt > "$WORK/chaquopy-requirements.txt"
+  pip install -q -r "$WORK/chaquopy-requirements.txt"
+
+  # 4. Build. Output: server/pypi/dist/pygame-ce/*.whl
+  cd server/pypi
+  ./build-wheel.py --python "$PYTHON_VERSION" --abi "$ANDROID_ABI" "$R"
+  whl="$(ls -t dist/pygame-ce/pygame_ce-*.whl 2>/dev/null | head -1)"
+  [[ -n "$whl" ]] || die "no wheel found under server/pypi/dist/pygame-ce"
   mkdir -p "$ROOT/app/wheelhouse"
   cp "$whl" "$ROOT/app/wheelhouse/"
   ( cd "$ROOT/app/wheelhouse" && sha256sum ./*.whl > "$ROOT/wheel/SHA256SUMS" )

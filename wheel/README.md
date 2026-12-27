@@ -15,13 +15,13 @@ and pygame would load two different SDL instances and the Android video driver w
 
 ## Versions (see `versions.lock`)
 SDL2 `release-2.30.11` (sha256 in lock; Java glue vendored from the same tag), pygame-ce `2.5.2`,
-CPython 3.12, Chaquopy 17.0.0, NDK r27c (`27.2.12479018`), platform `android-26`, ABI `arm64-v8a`.
+CPython 3.12, Chaquopy 17.0.0, NDK r27d (`27.3.13750724`), platform `android-26`, ABI `arm64-v8a`.
 SDL2 only: pygame-ce 2.5.x pairs with SDL2, not SDL3.
 
 ## Commands
 ```bash
-sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
-export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018
+sdkmanager "ndk;27.3.13750724" "cmake;3.22.1"
+export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724
 ./wheel/build-wheel.sh            # preflight, sdl2, pygame, verify
 ```
 The SDL2 stage is, in essence:
@@ -34,21 +34,26 @@ cmake --build sdl2-build && cmake --install sdl2-build
 ```
 (SDL's own `ndk-build` flow also works; the script uses cmake so the SONAME can be checked.)
 
-## Known unknowns (highest risk first)
-1. **pygame-ce cannot be built the normal way for Android.** In 2.5.2, `meson.build` calls
-   `error()` when `host_machine.system() == 'android'`. I confirmed this in the source. The recipe
-   therefore generates a `Setup` file from `buildconfig/Setup.Android.SDL2.in` and runs legacy
-   `setup.py bdist_wheel` with `PYGAME_ANDROID=1`. Whether this still builds cleanly with
-   Python 3.12 (setuptools/distutils changes) and on arm64 (the template lists x86 SIMD sources)
-   is untested. This is the likeliest place the milestone stalls.
-2. **Chaquopy's `build-wheel.py` interface and recipe schema** (`meta.yaml`) are written from
-   memory. Compare with an existing recipe under `server/pypi/packages/` at tag `v17.0.0`.
-   The tool may pin a different NDK than r27c; keep `ndkVersion` in `app/build.gradle.kts`,
-   `versions.lock`, and the NDK used for SDL2 identical.
-3. **Reduced module set.** Only modules needing SDL2 alone are built. `pygame.font`, `mixer`,
-   `imageext`, `freetype`, `midi` are absent (placeholders). Fine for M0, not for later milestones.
-4. **Wheel tag.** Chaquopy expects `android_<api>_arm64_v8a`. If pip ignores the wheel, check the tag.
-5. **SDL2 on Android needs `libSDL2.so` SONAME exactly `libSDL2.so`.** The script fails if not.
+## How the pygame-ce wheel is built (confirmed from source, not yet from a successful run)
+- Chaquopy 17.0.0's `server/pypi/build-wheel.py` (tag `17.0.0`, no `v` prefix) pins **NDK r27d
+  (`27.3.13750724`)** via `target/android-env.sh`, so SDL2 is built with that same NDK.
+- It needs Chaquopy's target Python from Maven Central (`target/download-target.sh`), a matching
+  host `python3.12`, `ANDROID_HOME`, `patch`, `patchelf`, `wget`, and its `requirements.txt`
+  (`PyYAML` is relaxed because 6.0 doesn't build on 3.12). Wheels land in `server/pypi/dist/`.
+- It always builds through PEP 517, and **pygame-ce 2.5.2's meson.build calls `error()` on
+  Android**. The script therefore swaps `pyproject.toml` for a minimal setuptools-legacy backend
+  and generates a `Setup` file from `buildconfig/Setup.Android.SDL2.in` (setup.py skips its
+  auto-config when `Setup` exists), with `PYGAME_ANDROID=1`.
+
+## Known unknowns
+1. Whether legacy `setup.py` still builds pygame-ce 2.5.2 cleanly on Python 3.12 / arm64 (the
+   template lists x86 SIMD sources).
+2. Whether build-wheel's shared-library checks accept extension modules that need `libSDL2.so`
+   (supplied by the app, not the wheel). If it rejects them, that needs a recipe/patch change.
+3. Reduced module set: only SDL2-only modules are built. `pygame.font`, `mixer`, `imageext`,
+   `freetype`, `midi` are absent.
+4. Wheel tag must be `android_<api>_arm64_v8a` for Chaquopy to select it.
+5. libSDL2.so SONAME must be exactly `libSDL2.so`; the script fails otherwise.
 
 ## If the wheel build fails
 Stop and report which stage failed and its log; do not substitute a pure-Python pygame shim.
