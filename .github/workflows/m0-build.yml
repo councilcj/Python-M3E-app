@@ -55,8 +55,8 @@ jobs:
             [ -f "$f" ] || continue
             body="$(tail -n 60 "$f" | tail -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g')"
             echo "::error title=tail of $f::$body"
-            errs="$(grep -E '^e: |error:|What went wrong|FAILED|Execution failed|Could not' -A2 "$f" | head -n 40 | head -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g')"
-            [ -n "$errs" ] && echo "::error title=errors in $f::$errs"
+            errs="$(grep -E '^e: |error:|What went wrong|FAILED|Execution failed|Could not' -A2 "$f" | head -n 40 | head -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g'; true)"
+            if [ -n "$errs" ]; then echo "::error title=errors in $f::$errs"; fi
           done
 
       - name: Upload logs
