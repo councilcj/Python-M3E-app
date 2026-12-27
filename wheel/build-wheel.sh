@@ -102,7 +102,7 @@ PY
   ! grep -q '{' Setup || die "unresolved placeholder in generated Setup"
 
   # 2. Chaquopy recipe (local source path, explicit python host requirement).
-  R="$WORK/recipe/pygame-ce"; rm -rf "$R"; mkdir -p "$R"
+  R="$WORK/chaquopy/server/pypi/packages/pygame-ce"  # must live inside the Chaquopy checkout: its compiler wrapper only trusts paths under it; rm -rf "$R"; mkdir -p "$R"
   cat > "$R/meta.yaml" <<YML
 package:
   name: pygame-ce
