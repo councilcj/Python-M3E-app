@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -26,13 +26,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: android-actions/setup-android@v3
-
       - name: Install NDK, CMake, platform
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-          sudo apt-get update && sudo apt-get install -y ninja-build
+          # ubuntu-24.04 runners ship the Android SDK; no setup action needed.
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          {
+            yes | "$SDKM" --licenses >/dev/null || true
+            "$SDKM" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+            sudo apt-get update && sudo apt-get install -y ninja-build
+          } 2>&1 | tee sdk-setup.log
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Build SDL2 + pygame-ce wheel
         run: |
@@ -44,12 +48,22 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           ./gradlew assembleDebug -PbuildPython="$(command -v python3.12)" --stacktrace 2>&1 | tee gradle-build.log
 
+      - name: Surface errors as annotations
+        if: failure()
+        run: |
+          for f in sdk-setup.log wheel-build.log gradle-build.log; do
+            [ -f "$f" ] || continue
+            body="$(tail -n 40 "$f" | head -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g')"
+            echo "::error title=tail of $f::$body"
+          done
+
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: m0-logs
           path: |
+            sdk-setup.log
             wheel-build.log
             gradle-build.log
             wheel/build/sdl2-build/CMakeFiles/CMakeError.log
