@@ -14,14 +14,14 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.ViewTreeLifecycleOwner
-import androidx.lifecycle.ViewTreeViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.ViewTreeSavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import org.libsdl.app.SDLActivity
@@ -39,7 +39,7 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
     private val store = ViewModelStore()
 
     override val lifecycle: Lifecycle get() = lifecycleRegistry
-    override fun getSavedStateRegistry(): SavedStateRegistry = savedStateController.savedStateRegistry
+    override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
     override val viewModelStore: ViewModelStore get() = store
 
     // libSDL2.so then libpymain.so (last entry is what SDLMain dlopen()s for SDL_main).
@@ -62,9 +62,9 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
         (sdlRoot.parent as? ViewGroup)?.removeView(sdlRoot)
 
         val decor = window.decorView
-        ViewTreeLifecycleOwner.set(decor, this)
-        ViewTreeSavedStateRegistryOwner.set(decor, this)
-        ViewTreeViewModelStoreOwner.set(decor, this)
+        decor.setViewTreeLifecycleOwner(this)
+        decor.setViewTreeSavedStateRegistryOwner(this)
+        decor.setViewTreeViewModelStoreOwner(this)
 
         val owner = this
         setContentView(ComposeView(this).apply {
