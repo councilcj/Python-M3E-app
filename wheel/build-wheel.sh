@@ -84,7 +84,7 @@ build_pygame() {
 import re
 s = open("pyproject.toml").read()
 block = ('[build-system]\n'
-         'requires = ["setuptools<77", "wheel", "cython<=3.0.11"]\n'
+         'requires = ["setuptools==69.1.1", "wheel", "cython<=3.0.11"]\n'
          'build-backend = "setuptools.build_meta:__legacy__"\n')
 s2, n = re.subn(r"\[build-system\].*?(?=\n\[)", block, s, count=1, flags=re.S)
 assert n == 1, "pyproject.toml [build-system] not found"
