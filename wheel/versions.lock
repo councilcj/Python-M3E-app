@@ -1,0 +1,15 @@
+# Version lock for Milestone 0. "authored" = chosen while writing; none of these were built or
+# resolved in the authoring sandbox (no NDK/Maven/Gradle access). Confirm on your machine.
+PYTHON_VERSION=3.12
+CHAQUOPY_VERSION=17.0.0                 # confirmed to exist + support 3.12 via release notes
+CHAQUOPY_TAG=v17.0.0
+NDK_REVISION=27.2.12479018              # r27c -- authored; confirm vs chaquopy server/pypi at the tag
+ANDROID_PLATFORM=android-26
+ANDROID_ABI=arm64-v8a
+SDL2_TAG=release-2.30.11
+SDL2_TARBALL_SHA256=cc6136dd964854e8846c679703322f3e2a341d27a06a53f8b3f642c26f1b0cfd   # computed
+PYGAME_CE_VERSION=2.5.2
+PYGAME_CE_TARBALL_SHA256=14abeab9b967719305c4fb466e26d4ed4969b09377617a625c80567d0e1bcc09   # computed
+AGP=8.7.3
+KOTLIN=2.0.21
+GRADLE=8.9

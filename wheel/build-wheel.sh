@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Milestone 0 wheel build: SDL2 (NDK, cmake) -> libSDL2.so into jniLibs, then a pygame-ce wheel
+# into app/wheelhouse. UNVERIFIED: authored in a sandbox with no NDK access; never executed.
+# Run on Linux x86_64. Needs: git curl cmake ninja python3.12 and an NDK (see versions.lock).
+#
+#   export ANDROID_NDK_HOME=$HOME/Android/Sdk/ndk/27.2.12479018
+#   ./wheel/build-wheel.sh            # all stages
+#   STAGE=sdl2 ./wheel/build-wheel.sh # one of: preflight sdl2 pygame verify
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK="$ROOT/wheel/build"
+# shellcheck disable=SC1091
+source "$ROOT/wheel/versions.lock"
+STAGE="${STAGE:-all}"
+want() { [[ "$STAGE" == all || "$STAGE" == "$1" ]]; }
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+NDK="${ANDROID_NDK_HOME:-}"
+LLVM_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+
+preflight() {
+  for t in git curl cmake ninja python3.12 sha256sum unzip; do
+    command -v "$t" >/dev/null || die "missing tool: $t"
+  done
+  [[ -d "$NDK" ]] || die "set ANDROID_NDK_HOME to an NDK install (want $NDK_REVISION)"
+  have="$(sed -n 's/^Pkg.Revision *= *//p' "$NDK/source.properties")"
+  [[ "$have" == "$NDK_REVISION" ]] || [[ "${ALLOW_NDK_MISMATCH:-0}" == 1 ]] \
+    || die "NDK is $have, versions.lock wants $NDK_REVISION (ALLOW_NDK_MISMATCH=1 to override; also update app/build.gradle.kts ndkVersion)"
+  mkdir -p "$WORK"
+  echo "preflight ok (NDK $have)"
+}
+
+fetch() {
+  cd "$WORK"
+  if [[ ! -d "SDL-$SDL2_TAG" ]]; then
+    curl -fsSL -o sdl.tgz "https://github.com/libsdl-org/SDL/archive/refs/tags/$SDL2_TAG.tar.gz"
+    echo "$SDL2_TARBALL_SHA256  sdl.tgz" | sha256sum -c -
+    tar xzf sdl.tgz
+  fi
+  if [[ ! -d chaquopy ]]; then
+    git clone --depth 1 --branch "$CHAQUOPY_TAG" https://github.com/chaquo/chaquopy.git chaquopy
+  fi
+}
+
+build_sdl2() {
+  fetch
+  cd "$WORK"
+  cmake -S "SDL-$SDL2_TAG" -B sdl2-build -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI="$ANDROID_ABI" -DANDROID_PLATFORM="$ANDROID_PLATFORM" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF \
+    -DCMAKE_INSTALL_PREFIX="$WORK/sdl2-install" \
+    -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384"
+  cmake --build sdl2-build
+  cmake --install sdl2-build
+
+  so="$(find "$WORK/sdl2-install" "$WORK/sdl2-build" -name 'libSDL2.so' | head -1)"
+  [[ -n "$so" ]] || die "libSDL2.so not produced (look in $WORK/sdl2-build)"
+  soname="$("$LLVM_BIN/llvm-readelf" -d "$so" | sed -n 's/.*SONAME.*\[\(.*\)\]/\1/p')"
+  [[ "$soname" == libSDL2.so ]] || die "SONAME is '$soname', expected libSDL2.so (the loader and pygame must agree)"
+  mkdir -p "$ROOT/app/src/main/jniLibs/$ANDROID_ABI"
+  cp "$so" "$ROOT/app/src/main/jniLibs/$ANDROID_ABI/libSDL2.so"
+  echo "libSDL2.so -> app/src/main/jniLibs/$ANDROID_ABI/"
+}
+
+build_pygame() {
+  fetch
+  [[ -d "$WORK/sdl2-install/include/SDL2" ]] || die "run the sdl2 stage first"
+  cd "$WORK/chaquopy/server/pypi"
+  rm -rf packages/pygame-ce && cp -r "$ROOT/wheel/recipe/pygame-ce" packages/pygame-ce
+  export SDL2_PREFIX="$WORK/sdl2-install"
+  # UNVERIFIED invocation: check `server/pypi/README.md` at $CHAQUOPY_TAG for the exact flags,
+  # how it obtains its NDK/target Python, and where it writes wheels (expected: ./dist/).
+  python3.12 build-wheel.py --python "$PYTHON_VERSION" --abi "$ANDROID_ABI" packages/pygame-ce
+  whl="$(ls -t dist/pygame-ce/pygame_ce-*.whl dist/pygame_ce-*.whl 2>/dev/null | head -1)"
+  [[ -n "$whl" ]] || die "no wheel found under server/pypi/dist"
+  mkdir -p "$ROOT/app/wheelhouse"
+  cp "$whl" "$ROOT/app/wheelhouse/"
+  ( cd "$ROOT/app/wheelhouse" && sha256sum ./*.whl > "$ROOT/wheel/SHA256SUMS" )
+  echo "wheel -> app/wheelhouse/$(basename "$whl")"
+}
+
+verify() {
+  whl="$(ls "$ROOT"/app/wheelhouse/pygame_ce-*.whl | head -1)"
+  [[ -f "$whl" ]] || die "no wheel in app/wheelhouse"
+  echo "== wheel tag / contents"; echo "$whl"; unzip -l "$whl" | grep -E 'pygame/(display|surface|draw)\.' || die "core modules missing"
+  if unzip -l "$whl" | grep -q 'libSDL2'; then die "wheel bundles libSDL2 -- must be shared with jniLibs"; fi
+  tmp="$(mktemp -d)"; unzip -q -o "$whl" 'pygame/display*.so' -d "$tmp"
+  echo "== NEEDED of pygame/display"; "$LLVM_BIN/llvm-readelf" -d "$tmp"/pygame/display*.so | grep NEEDED
+  "$LLVM_BIN/llvm-readelf" -d "$tmp"/pygame/display*.so | grep -q 'libSDL2.so' || die "display module is not linked to libSDL2.so"
+  echo "verify ok (static checks only; real proof is on-device, see README)"
+}
+
+want preflight && preflight
+want sdl2      && build_sdl2
+want pygame    && build_pygame
+want verify    && verify
+echo "done. Nothing here proves it runs; run the on-device test in README.md."

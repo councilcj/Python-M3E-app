@@ -1,0 +1,11 @@
+# UNVERIFIED recipe schema: written from memory of Chaquopy's server/pypi recipes. Compare with
+# an existing recipe in server/pypi/packages/ at tag v17.0.0 and adjust keys if needed.
+package:
+  name: pygame-ce
+  version: "2.5.2"
+
+source:
+  url: https://github.com/pygame-community/pygame-ce/archive/refs/tags/2.5.2.tar.gz
+
+build:
+  number: 0
