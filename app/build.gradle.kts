@@ -60,6 +60,7 @@ chaquopy {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation-layout")
     implementation("androidx.compose.runtime:runtime")
     implementation("androidx.lifecycle:lifecycle-runtime:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.8.7")

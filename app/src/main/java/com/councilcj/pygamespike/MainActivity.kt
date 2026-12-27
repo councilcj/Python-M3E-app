@@ -1,0 +1,110 @@
+package com.councilcj.pygamespike
+
+import android.os.Bundle
+import android.util.Log
+import android.view.ViewGroup
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalSavedStateRegistryOwner
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.ViewTreeLifecycleOwner
+import androidx.lifecycle.ViewTreeViewModelStoreOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.ViewTreeSavedStateRegistryOwner
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
+import org.libsdl.app.SDLActivity
+
+/**
+ * Path A: SDLActivity (a plain android.app.Activity) owns SDL init and the SDLSurface; we then
+ * re-parent SDL's own layout (the RelativeLayout containing the SDLSurface SurfaceView) into a
+ * Compose AndroidView. SDLActivity is not a ComponentActivity, so we implement the three owners
+ * Compose needs and publish them both as view-tree owners and as CompositionLocals.
+ */
+class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
+
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    private val savedStateController = SavedStateRegistryController.create(this)
+    private val store = ViewModelStore()
+
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
+    override fun getSavedStateRegistry(): SavedStateRegistry = savedStateController.savedStateRegistry
+    override val viewModelStore: ViewModelStore get() = store
+
+    // libSDL2.so then libpymain.so (last entry is what SDLMain dlopen()s for SDL_main).
+    override fun getLibraries(): Array<String> = arrayOf("SDL2", "pymain")
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        savedStateController.performAttach()
+        savedStateController.performRestore(savedInstanceState)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+
+        if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
+
+        super.onCreate(savedInstanceState) // SDL: loads libs, creates mSurface + mLayout, setContentView(mLayout)
+        if (mBrokenLibraries) {
+            Log.e(TAG, "SDL libraries failed to load; see SDL's own dialog / logcat. Not hosting in Compose.")
+            return
+        }
+
+        val sdlRoot: ViewGroup = mLayout
+        (sdlRoot.parent as? ViewGroup)?.removeView(sdlRoot)
+
+        val decor = window.decorView
+        ViewTreeLifecycleOwner.set(decor, this)
+        ViewTreeSavedStateRegistryOwner.set(decor, this)
+        ViewTreeViewModelStoreOwner.set(decor, this)
+
+        val owner = this
+        setContentView(ComposeView(this).apply {
+            setContent {
+                CompositionLocalProvider(
+                    LocalLifecycleOwner provides owner,
+                    LocalSavedStateRegistryOwner provides owner,
+                    LocalViewModelStoreOwner provides owner,
+                ) {
+                    AndroidView(factory = { sdlRoot }, modifier = Modifier.fillMaxSize())
+                }
+            }
+        })
+    }
+
+    override fun onStart() { super.onStart(); lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START) }
+    override fun onResume() { super.onResume(); lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+    override fun onPause() { lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE); super.onPause() }
+    override fun onStop() { lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP); super.onStop() }
+    override fun onDestroy() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        if (isFinishing) store.clear()
+        super.onDestroy()
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        savedStateController.performSave(outState)
+    }
+
+    companion object {
+        private const val TAG = "MainActivity"
+
+        /** Called from native SDL_main (pymain.c) on SDLThread. Output of main.py -> logcat tag python.stdout. */
+        @JvmStatic
+        fun runPython() {
+            try {
+                Python.getInstance().getModule("main").callAttr("run")
+            } catch (t: Throwable) {
+                Log.e(TAG, "main.run() failed", t)
+            }
+        }
+    }
+}
