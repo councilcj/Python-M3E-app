@@ -119,6 +119,8 @@ build:
   number: 0
   script_env:
     - PYGAME_ANDROID=1
+about:
+  license_file: docs/LGPL.txt
 requirements:
   host:
     - python
