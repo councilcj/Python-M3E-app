@@ -53,7 +53,7 @@ jobs:
         run: |
           for f in sdk-setup.log wheel-build.log gradle-build.log; do
             [ -f "$f" ] || continue
-            body="$(tail -n 40 "$f" | head -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g')"
+            body="$(tail -n 60 "$f" | tail -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g')"
             echo "::error title=tail of $f::$body"
           done
 
