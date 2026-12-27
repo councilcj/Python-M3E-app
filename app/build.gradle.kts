@@ -1,0 +1,70 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
+}
+
+android {
+    namespace = "com.councilcj.pygamespike"
+    compileSdk = 34
+    // r27c. Must match the NDK used by wheel/build-wheel.sh (see wheel/versions.lock).
+    ndkVersion = "27.2.12479018"
+
+    defaultConfig {
+        applicationId = "com.councilcj.pygamespike"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 1
+        versionName = "0.0.1-m0"
+
+        // Chaquopy 17 + PEP 738 wheels are 64-bit only; Pixel 7 Pro is arm64.
+        ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=none") } }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
+    packaging {
+        // SDL dlopen()s libpymain.so by path under nativeLibraryDir, so libs must be extracted.
+        jniLibs { useLegacyPackaging = true }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.12"
+        // Chaquopy 17 requires the build Python to match major.minor of the app Python.
+        // Override with: ./gradlew assembleDebug -PbuildPython=/path/to/python3.12
+        buildPython(providers.gradleProperty("buildPython").getOrElse("python3.12"))
+        pip {
+            // The custom pygame-ce wheel lands here (see wheel/README.md).
+            options("--find-links", "${projectDir}/wheelhouse")
+            install("pygame-ce==2.5.2")
+        }
+    }
+}
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.runtime:runtime")
+    implementation("androidx.lifecycle:lifecycle-runtime:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.savedstate:savedstate:1.2.1")
+    implementation("androidx.core:core-ktx:1.13.1")
+}

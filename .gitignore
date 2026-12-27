@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+# wheel build outputs (binary, produced by wheel/build-wheel.sh)
+wheel/build/
+app/wheelhouse/*.whl
+app/src/main/jniLibs/**/*.so
