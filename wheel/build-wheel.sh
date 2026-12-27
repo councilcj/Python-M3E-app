@@ -79,11 +79,17 @@ build_pygame() {
   echo "$PYGAME_CE_TARBALL_SHA256  pygame-ce.tgz" | sha256sum -c -
   rm -rf pygame-ce-src && mkdir pygame-ce-src && tar xzf pygame-ce.tgz -C pygame-ce-src --strip-components=1
   cd pygame-ce-src
-  cat > pyproject.toml <<'PYP'
-[build-system]
-requires = ["setuptools", "wheel", "cython<=3.0.11"]
-build-backend = "setuptools.build_meta:__legacy__"
-PYP
+  # Keep [project] (buildconfig/get_version.py reads its version); replace only [build-system].
+  python3.12 - <<'PY'
+import re
+s = open("pyproject.toml").read()
+block = ('[build-system]\n'
+         'requires = ["setuptools<77", "wheel", "cython<=3.0.11"]\n'
+         'build-backend = "setuptools.build_meta:__legacy__"\n')
+s2, n = re.subn(r"\[build-system\].*?(?=\n\[)", block, s, count=1, flags=re.S)
+assert n == 1, "pyproject.toml [build-system] not found"
+open("pyproject.toml", "w").write(s2)
+PY
   # setup.py skips auto-config when a `Setup` file exists. SDL2-only modules; no font/mixer/image.
   sed -e "s|{sdl_includes}|-I$SDL/include/SDL2 -L$SDL/lib|g" buildconfig/Setup.Android.SDL2.in \
     | grep -vE '\$\((FONT|IMAGE|MIXER|FREETYPE|PORTMIDI|PORTTIME)\)' \
