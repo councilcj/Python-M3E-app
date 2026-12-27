@@ -97,6 +97,7 @@ PY
   cp -r "$SDL/include/SDL2" sdl2/include/
   cp "$(find "$SDL" -name libSDL2.so | head -1)" sdl2/lib/
   sed -e "s|{sdl_includes}|-Isdl2/include/SDL2 -Lsdl2/lib|g" buildconfig/Setup.Android.SDL2.in \
+    | sed -E 's# src_c/simd_[a-z0-9_]*avx2\.c##g' \
     | grep -vE '\$\((FONT|IMAGE|MIXER|FREETYPE|PORTMIDI|PORTTIME)\)' \
     | grep -vE '^(FONT|IMAGE|MIXER|FREETYPE)[[:space:]]*=' > Setup
   ! grep -q '{' Setup || die "unresolved placeholder in generated Setup"
