@@ -152,6 +152,18 @@ if new not in s:
     assert old in s, "build-wheel.py layout changed; update the patch"
     open(p, "w").write(s.replace(old, new, 1))
 PY
+  # Second asserted patch: build-wheel refuses native modules linked against a library it doesn't
+  # know ("linked against unknown library 'libSDL2.so'"). libSDL2.so is supplied by the app
+  # (jniLibs, loaded by SDLActivity), deliberately NOT bundled, so let an env var declare it.
+  python3.12 - <<'PY'
+p = "server/pypi/build-wheel.py"
+s = open(p).read()
+old = "        available_libs = set(self.standard_libs)\n"
+new = old + "        available_libs.update(os.environ.get('EXTRA_AVAILABLE_LIBS', '').split())\n"
+if new not in s:
+    assert old in s, "build-wheel.py layout changed; update the patch"
+    open(p, "w").write(s.replace(old, new, 1))
+PY
   python3.12 -m venv "$WORK/venv"
   # shellcheck disable=SC1091
   source "$WORK/venv/bin/activate"
@@ -161,6 +173,7 @@ PY
 
   # 4. Build. Output: server/pypi/dist/pygame-ce/*.whl
   cd server/pypi
+  export EXTRA_AVAILABLE_LIBS=libSDL2.so
   ./build-wheel.py --python "$PYTHON_VERSION" --abi "$ANDROID_ABI" "$R"
   whl="$(ls -t dist/pygame-ce/pygame_ce-*.whl 2>/dev/null | head -1)"
   [[ -n "$whl" ]] || die "no wheel found under server/pypi/dist/pygame-ce"
