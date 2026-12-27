@@ -121,6 +121,18 @@ PY
     echo "target Python: $ver"
     target/download-target.sh "maven/com/chaquo/python/target/$ver"
   fi
+  # Chaquopy 17.0.0's tool vs. the newest 3.12 target (3.12.15): the target ships both
+  # libpython3.12.so and libpython3.so, and build-wheel's SONAME-link loop maps both to
+  # libpython.so and dies on "File exists". Skip links that already exist (asserted patch).
+  python3.12 - <<'PY'
+p = "server/pypi/build-wheel.py"
+s = open(p).read()
+old = "                if link_filename != filename:\n                    run(f\"ln -s"
+new = "                if link_filename != filename and not os.path.lexists(f\"{reqs_lib_dir}/{link_filename}\"):\n                    run(f\"ln -s"
+if new not in s:
+    assert old in s, "build-wheel.py layout changed; update the patch"
+    open(p, "w").write(s.replace(old, new, 1))
+PY
   python3.12 -m venv "$WORK/venv"
   # shellcheck disable=SC1091
   source "$WORK/venv/bin/activate"
