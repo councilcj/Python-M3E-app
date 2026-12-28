@@ -82,6 +82,8 @@ fun BouncyButton(
     big: Boolean = true,
 ) {
     val src = remember { MutableInteractionSource() }
+    val fx = LocalFx.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(
         if (pressed) 0.9f else 1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium), label = "press")
@@ -90,7 +92,7 @@ fun BouncyButton(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(if (big) 32.dp else 20.dp))
             .background(if (enabled) container else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = { Haptics.tick(ctx, fx.haptics); onClick() })
             .padding(horizontal = if (big) 28.dp else 18.dp, vertical = if (big) 20.dp else 11.dp),
         contentAlignment = Alignment.Center,
     ) {
