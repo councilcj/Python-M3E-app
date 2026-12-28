@@ -11,17 +11,33 @@ data class PyError(val line: Int, val headline: String, val tip: String, val fix
 data class RunResult(val ok: Boolean, val stdout: String, val error: PyError?)
 
 class PyRunner {
-    suspend fun run(code: String, inputs: List<String> = emptyList(), timeoutSec: Double = 5.0): RunResult =
+    suspend fun run(code: String, inputs: List<String> = emptyList(), timeoutSec: Double = 5.0, cwd: String = ""): RunResult =
         withContext(Dispatchers.Default) {
             try {
                 val json = Python.getInstance().getModule("runner")
-                    .callAttr("run_code", code, JSONArray(inputs).toString(), timeoutSec)
+                    .callAttr("run_code", code, JSONArray(inputs).toString(), timeoutSec, cwd)
                     .toString()
                 parse(JSONObject(json))
             } catch (t: Throwable) {
                 RunResult(false, "", PyError(0, "The Python engine hiccuped.", t.message ?: "Try again.", null, t.toString()))
             }
         }
+
+    suspend fun replStart(cwd: String): String = withContext(Dispatchers.Default) {
+        try { Python.getInstance().getModule("repl").callAttr("start", cwd).toString() } catch (t: Throwable) { "Python REPL failed: ${t.message}" }
+    }
+
+    /** Sends one line to the persistent console. Returns (output, needsMoreInput). */
+    suspend fun replSend(line: String): Pair<String, Boolean> = withContext(Dispatchers.Default) {
+        try {
+            val o = JSONObject(Python.getInstance().getModule("repl").callAttr("send", line).toString())
+            o.optString("out") to o.optBoolean("more")
+        } catch (t: Throwable) { "error: ${t.message}\n" to false }
+    }
+
+    fun setRootUnlocked(v: Boolean) {
+        try { Python.getInstance().getModule("rootlib").put("UNLOCKED", v) } catch (_: Throwable) {}
+    }
 
     private fun parse(o: JSONObject): RunResult {
         val e = o.optJSONObject("error")

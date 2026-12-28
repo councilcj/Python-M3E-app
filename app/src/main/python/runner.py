@@ -25,7 +25,7 @@ class _Cap(io.StringIO):
         return super().write(s)
 
 
-def run_code(code, inputs_json, timeout):
+def run_code(code, inputs_json, timeout, cwd=""):
     inputs = list(json.loads(inputs_json))
     out = _Cap()
     res = {"ok": True, "error": None}
@@ -37,6 +37,9 @@ def run_code(code, inputs_json, timeout):
         return v
 
     def target():
+        if cwd:
+            import os
+            os.chdir(cwd)
         env = {"__name__": "__main__", "__builtins__": dict(vars(builtins))}
         env["__builtins__"]["input"] = fake_input
         try:

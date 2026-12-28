@@ -26,6 +26,10 @@ data class Award(val gained: Int, val before: Rank, val after: Rank, val firstTi
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     val runner = PyRunner()
+    val projects = com.councilcj.pygamespike.data.ProjectStore(app)
+    val secrets = com.councilcj.pygamespike.data.Secrets(app)
+    /** Root stays locked until the user unlocks it again after every app start. */
+    var rootUnlocked by androidx.compose.runtime.mutableStateOf(false)
 
     val state: StateFlow<UserState?> =
         prefs.state.map<UserState, UserState?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -35,6 +39,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setGoal(g: String) = viewModelScope.launch { prefs.setGoal(g) }
     fun setMinutes(m: Int) = viewModelScope.launch { prefs.setMinutes(m) }
     fun setHaptics(v: Boolean) = viewModelScope.launch { prefs.setHaptics(v) }
+    fun setProject(v: String) = viewModelScope.launch { prefs.setProject(v) }
+    fun setBuild(repo: String, name: String, tool: String, mode: String, targets: Set<String>) =
+        viewModelScope.launch { prefs.setBuild(repo, name, tool, mode, targets) }
     fun setSound(v: Boolean) = viewModelScope.launch { prefs.setSound(v) }
     fun saveIde(code: String) = viewModelScope.launch { prefs.saveIde(code) }
     fun finishOnboarding() = viewModelScope.launch { prefs.finishOnboarding() }
@@ -65,6 +72,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun gradeCards(results: Map<String, Boolean>) = viewModelScope.launch { prefs.gradeCards(results) }
+
+    /** Runs an existing project's main.py in the SDL activity (assets/ is reachable by relative path). */
+    fun launchProject(ctx: Context, name: String) {
+        val file = File(projects.dir(name), "main.py")
+        ctx.startActivity(Intent(ctx, GameActivity::class.java).putExtra(GameActivity.EXTRA_SCRIPT, file.absolutePath))
+    }
 
     /** Writes the script to app storage and starts the SDL-powered GameActivity. */
     fun launchGame(ctx: Context, name: String, code: String) {

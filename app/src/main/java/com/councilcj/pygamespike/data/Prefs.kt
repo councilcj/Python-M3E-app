@@ -45,6 +45,12 @@ data class UserState(
     val sound: Boolean = true,
     val srs: Map<String, SrsCard> = emptyMap(),
     val ideCode: String = DEFAULT_IDE_CODE,
+    val project: String = "",
+    val bRepo: String = "",
+    val bName: String = "",
+    val bTool: String = "pyinstaller",
+    val bMode: String = "onefile",
+    val bTargets: Set<String> = setOf("windows", "linux", "macos"),
 )
 
 class Prefs(private val ctx: Context) {
@@ -61,6 +67,12 @@ class Prefs(private val ctx: Context) {
     private val kIde = stringPreferencesKey("ide_code")
     private val kSound = booleanPreferencesKey("sound")
     private val kSrs = stringPreferencesKey("srs")
+    private val kProject = stringPreferencesKey("project")
+    private val kBRepo = stringPreferencesKey("b_repo")
+    private val kBName = stringPreferencesKey("b_name")
+    private val kBTool = stringPreferencesKey("b_tool")
+    private val kBMode = stringPreferencesKey("b_mode")
+    private val kBTargets = stringSetPreferencesKey("b_targets")
 
     val state: Flow<UserState> = ctx.store.data.map { p ->
         val d = UserState()
@@ -78,6 +90,12 @@ class Prefs(private val ctx: Context) {
             sound = p[kSound] ?: d.sound,
             srs = parseSrs(p[kSrs]),
             ideCode = p[kIde] ?: d.ideCode,
+            project = p[kProject] ?: d.project,
+            bRepo = p[kBRepo] ?: d.bRepo,
+            bName = p[kBName] ?: d.bName,
+            bTool = p[kBTool] ?: d.bTool,
+            bMode = p[kBMode] ?: d.bMode,
+            bTargets = p[kBTargets] ?: d.bTargets,
         )
     }
 
@@ -86,6 +104,10 @@ class Prefs(private val ctx: Context) {
     suspend fun setGoal(g: String) { ctx.store.edit { it[kGoal] = g } }
     suspend fun setMinutes(m: Int) { ctx.store.edit { it[kMinutes] = m } }
     suspend fun setHaptics(v: Boolean) { ctx.store.edit { it[kHaptics] = v } }
+    suspend fun setProject(v: String) { ctx.store.edit { it[kProject] = v } }
+    suspend fun setBuild(repo: String, name: String, tool: String, mode: String, targets: Set<String>) {
+        ctx.store.edit { it[kBRepo] = repo; it[kBName] = name; it[kBTool] = tool; it[kBMode] = mode; it[kBTargets] = targets }
+    }
     suspend fun setSound(v: Boolean) { ctx.store.edit { it[kSound] = v } }
     suspend fun saveIde(code: String) { ctx.store.edit { it[kIde] = code } }
     suspend fun finishOnboarding() { ctx.store.edit { it[kOnboarded] = true } }
