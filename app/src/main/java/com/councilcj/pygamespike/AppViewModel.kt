@@ -73,6 +73,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun gradeCards(results: Map<String, Boolean>) = viewModelScope.launch { prefs.gradeCards(results) }
 
+    /** Runs any script file in the SDL activity. */
+    fun launchFile(ctx: Context, file: File) {
+        ctx.startActivity(Intent(ctx, GameActivity::class.java).putExtra(GameActivity.EXTRA_SCRIPT, file.absolutePath))
+    }
+
     /** Runs an existing project's main.py in the SDL activity (assets/ is reachable by relative path). */
     fun launchProject(ctx: Context, name: String) {
         val file = File(projects.dir(name), "main.py")
