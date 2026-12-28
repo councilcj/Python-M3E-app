@@ -1,0 +1,201 @@
+name: pydopamine-build
+
+# Cloud compiler for PyDopamine projects. The app pushes your project + pydopamine-build.json
+# to the pydopamine-build branch; this workflow turns it into native executables.
+on:
+  push:
+    branches: [pydopamine-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      desktop: ${{ steps.p.outputs.desktop }}
+      android: ${{ steps.p.outputs.android }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        shell: python
+        run: |
+          import json, os
+          cfg = json.load(open("pydopamine-build.json"))
+          t = cfg.get("targets", [])
+          osmap = {"windows": "windows-latest", "linux": "ubuntu-latest", "macos": "macos-latest"}
+          desktop = [{"os": osmap[x], "target": x} for x in t if x in osmap]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("desktop=" + json.dumps(desktop) + "\n")
+              f.write("android=" + ("true" if "android" in t else "false") + "\n")
+          if "ios" in t:
+              print("::warning::iOS builds are not supported yet (needs Apple signing + Xcode; pygame does not run on iOS). Skipped.")
+          print("desktop targets:", desktop, "| android:", "android" in t)
+
+  desktop:
+    needs: plan
+    if: needs.plan.outputs.desktop != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.desktop) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: build
+        name: Build ${{ matrix.target }} executable
+        shell: python
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          import json, os, re, subprocess, sys, tarfile, shutil
+          cfg = json.load(open("pydopamine-build.json"))
+          target = os.environ["TARGET"]
+          name = re.sub(r"[^A-Za-z0-9_-]", "_", cfg.get("name", "game")) or "game"
+          proj = os.path.abspath(cfg.get("projectDir", "project"))
+          entry = os.path.join(proj, cfg.get("entry", "main.py"))
+          tool = cfg.get("tool", "pyinstaller")
+          onefile = cfg.get("mode", "onefile") == "onefile"
+
+          def sh(*a):
+              print("+", " ".join(a), flush=True)
+              subprocess.check_call(list(a), cwd=proj)
+
+          src = ""
+          for r, _, fs in os.walk(proj):
+              for f in fs:
+                  if f.endswith(".py"):
+                      src += open(os.path.join(r, f), errors="ignore").read() + "\n"
+          uses_pygame = re.search(r"^\s*(import|from)\s+pygame", src, re.M) is not None
+          uses_gui = uses_pygame or re.search(r"^\s*(import|from)\s+(tkinter|turtle)", src, re.M) is not None
+          w = cfg.get("windowed", "auto")
+          windowed = uses_gui if w in (None, "auto") else bool(w)
+
+          sh(sys.executable, "-m", "pip", "install", "--upgrade", "pip")
+          req = os.path.join(proj, "requirements.txt")
+          if os.path.exists(req):
+              sh(sys.executable, "-m", "pip", "install", "-r", req)
+          if uses_pygame:
+              sh(sys.executable, "-m", "pip", "install", "pygame-ce")
+
+          out = os.path.abspath("build-out")
+          rel = os.path.abspath("release")
+          os.makedirs(out, exist_ok=True)
+          os.makedirs(rel, exist_ok=True)
+          assets = os.path.join(proj, "assets")
+          if tool == "nuitka":
+              sh(sys.executable, "-m", "pip", "install", "nuitka", "ordered-set", "zstandard")
+              a = [sys.executable, "-m", "nuitka", "--assume-yes-for-downloads", "--output-dir=" + out,
+                   "--output-filename=" + name, "--onefile" if onefile else "--standalone"]
+              if os.path.isdir(assets):
+                  a.append("--include-data-dir=" + assets + "=assets")
+              if windowed and target == "windows":
+                  a.append("--windows-console-mode=disable")
+              a.append(entry)
+          else:
+              sh(sys.executable, "-m", "pip", "install", "pyinstaller")
+              a = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--name", name,
+                   "--distpath", out, "--workpath", os.path.join(out, "work"), "--specpath", os.path.join(out, "spec"),
+                   "--onefile" if onefile else "--onedir"]
+              if windowed:
+                  a.append("--windowed")
+              if os.path.isdir(assets):
+                  a += ["--add-data", assets + os.pathsep + "assets"]
+              a.append(entry)
+          sh(*a)
+
+          # Collect results. Unix targets are tarred so the executable bit survives the artifact zip.
+          skip = {"work", "spec"}
+          items = [os.path.join(out, x) for x in sorted(os.listdir(out)) if x not in skip and not x.endswith(".build") and not x.endswith(".onefile-build") and not x.endswith(".dist")]
+          if target == "windows":
+              for p in items:
+                  (shutil.copytree if os.path.isdir(p) else shutil.copy2)(p, os.path.join(rel, os.path.basename(p)))
+          else:
+              with tarfile.open(os.path.join(rel, f"{name}-{target}.tar.gz"), "w:gz") as t:
+                  for p in items:
+                      t.add(p, arcname=os.path.basename(p))
+          print("release contents:", os.listdir(rel))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"artifact={name}-{target}\n")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.build.outputs.artifact }}
+          path: release/*
+
+  android:
+    needs: plan
+    if: needs.plan.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch the app template and prebuilt SDL2 + pygame libs
+        shell: python
+        run: |
+          import json, os, subprocess, urllib.request, shutil
+          cfg = json.load(open("pydopamine-build.json"))
+          repo = cfg.get("templateRepo", "councilcj/Python-M3E-app")
+          ref = cfg.get("templateRef", "milestone-0-pygame-spike")
+          subprocess.check_call(["git", "clone", "--depth", "1", "--branch", ref, f"https://github.com/{repo}.git", "template"])
+          rel = json.load(urllib.request.urlopen(f"https://api.github.com/repos/{repo}/releases/tags/native-latest"))
+          os.makedirs("template/app/wheelhouse", exist_ok=True)
+          os.makedirs("template/app/src/main/jniLibs/arm64-v8a", exist_ok=True)
+          for a in rel["assets"]:
+              n = a["name"]
+              dest = "template/app/wheelhouse/" + n if n.endswith(".whl") else "template/app/src/main/jniLibs/arm64-v8a/" + n
+              print("downloading", n)
+              urllib.request.urlretrieve(a["browser_download_url"], dest)
+      - name: Turn the template into your game
+        shell: python
+        run: |
+          import json, os, re, shutil
+          cfg = json.load(open("pydopamine-build.json"))
+          name = cfg.get("name", "Game")
+          slug = re.sub(r"[^a-z0-9]", "", name.lower()) or "game"
+          app_id = cfg.get("appId") or "com.pydopamine." + slug
+          t = "template/app"
+          dst = t + "/src/main/assets/game"
+          shutil.rmtree(dst, ignore_errors=True)
+          shutil.copytree(cfg.get("projectDir", "project"), dst)
+          # Make GameActivity the launcher and drop the lesson app's launcher.
+          mp = t + "/src/main/AndroidManifest.xml"
+          m = open(mp).read()
+          m = re.sub(r"\s*<intent-filter>.*?</intent-filter>", "", m, count=1, flags=re.S)
+          m = m.replace('android:exported="false"', 'android:exported="true"')
+          m = m.replace('android:screenOrientation="landscape"', 'android:screenOrientation="' + cfg.get("orientation", "landscape") + '"')
+          intent = '>\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n        </activity>\n    </application>'
+          assert "/>\n    </application>" in m, "manifest layout changed"
+          m = m.replace("/>\n    </application>", intent, 1)
+          open(mp, "w").write(m)
+          gp = t + "/build.gradle.kts"
+          g = open(gp).read().replace('applicationId = "com.councilcj.pygamespike"', 'applicationId = "' + app_id + '"')
+          open(gp, "w").write(g)
+          sp = t + "/src/main/res/values/strings.xml"
+          s = open(sp).read().replace("PyDopamine", name.replace("&", "and").replace("<", ""))
+          open(sp, "w").write(s)
+          print(m)
+      - name: Install Android NDK, CMake, platform
+        run: |
+          SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
+      - name: Build APK
+        working-directory: template
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/27.3.13750724"
+          chmod +x gradlew
+          ./gradlew assembleDebug -PbuildPython="$(command -v python3.12)" --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: template/app/build/outputs/apk/debug/app-debug.apk
