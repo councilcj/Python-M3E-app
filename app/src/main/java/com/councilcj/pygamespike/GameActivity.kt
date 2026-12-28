@@ -41,8 +41,8 @@ class GameActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
     override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
     override val viewModelStore: ViewModelStore get() = store
 
-    // libSDL2.so then libpymain.so (last entry is what SDLMain dlopen()s for SDL_main).
-    override fun getLibraries(): Array<String> = arrayOf("SDL2", "pymain")
+    // SDL2 and its add-ons first, then libpymain.so (last entry is what SDLMain dlopen()s for SDL_main).
+    override fun getLibraries(): Array<String> = arrayOf("SDL2", "SDL2_image", "SDL2_mixer", "SDL2_ttf", "pymain")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         savedStateController.performAttach()

@@ -65,6 +65,42 @@ build_sdl2() {
   echo "libSDL2.so -> app/src/main/jniLibs/$ANDROID_ABI/"
 }
 
+build_extras() {
+  cd "$WORK"
+  dl() { [[ -f "$2" ]] || curl -fsSL -o "$2" "$1"; echo "$3  $2" | sha256sum -c -; }
+  dl "https://github.com/libsdl-org/SDL_image/releases/download/release-$SDL2_IMAGE_VERSION/SDL2_image-$SDL2_IMAGE_VERSION.tar.gz" image.tgz "$SDL2_IMAGE_SHA256"
+  dl "https://github.com/libsdl-org/SDL_mixer/releases/download/release-$SDL2_MIXER_VERSION/SDL2_mixer-$SDL2_MIXER_VERSION.tar.gz" mixer.tgz "$SDL2_MIXER_SHA256"
+  dl "https://github.com/libsdl-org/SDL_ttf/releases/download/release-$SDL2_TTF_VERSION/SDL2_ttf-$SDL2_TTF_VERSION.tar.gz" ttf.tgz "$SDL2_TTF_SHA256"
+  for t in image mixer ttf; do [[ -d "src-$t" ]] || { mkdir "src-$t"; tar xzf "$t.tgz" -C "src-$t" --strip-components=1; }; done
+
+  extra() { # name, then cmake flags
+    local n="$1"; shift
+    cmake -S "src-$n" -B "build-$n" -G Ninja \
+      -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+      -DANDROID_ABI="$ANDROID_ABI" -DANDROID_PLATFORM="$ANDROID_PLATFORM" -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_SHARED_LIBS=ON -DCMAKE_PREFIX_PATH="$WORK/sdl2-install" -DSDL2_DIR="$WORK/sdl2-install/lib/cmake/SDL2" \
+      -DCMAKE_INSTALL_PREFIX="$WORK/sdl2-install" -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384" "$@"
+    cmake --build "build-$n"
+    cmake --install "build-$n"
+  }
+  # Self-contained decoders only (stb_image, dr_wav/dr_mp3/stb_vorbis, vendored FreeType): no extra system libs.
+  extra image -DSDL2IMAGE_VENDORED=OFF -DSDL2IMAGE_DEPS_SHARED=OFF -DSDL2IMAGE_AVIF=OFF -DSDL2IMAGE_JXL=OFF \
+    -DSDL2IMAGE_TIF=OFF -DSDL2IMAGE_WEBP=OFF -DSDL2IMAGE_SVG=OFF -DSDL2IMAGE_SAMPLES=OFF -DSDL2IMAGE_TESTS=OFF
+  extra mixer -DSDL2MIXER_VENDORED=OFF -DSDL2MIXER_DEPS_SHARED=OFF -DSDL2MIXER_SAMPLES=OFF -DSDL2MIXER_VORBIS=STB \
+    -DSDL2MIXER_FLAC=OFF -DSDL2MIXER_MOD=OFF -DSDL2MIXER_MIDI=OFF -DSDL2MIXER_OPUS=OFF -DSDL2MIXER_WAVPACK=OFF \
+    -DSDL2MIXER_GME=OFF -DSDL2MIXER_MP3_MPG123=OFF -DSDL2MIXER_CMD=OFF
+  extra ttf -DSDL2TTF_VENDORED=ON -DSDL2TTF_HARFBUZZ=OFF -DSDL2TTF_SAMPLES=OFF
+
+  for l in libSDL2_image.so libSDL2_mixer.so libSDL2_ttf.so; do
+    so="$(find "$WORK/sdl2-install" -name "$l" | head -1)"
+    [[ -n "$so" ]] || die "$l not produced"
+    soname="$("$LLVM_BIN/llvm-readelf" -d "$so" | sed -n 's/.*SONAME.*\[\(.*\)\]/\1/p')"
+    [[ "$soname" == "$l" ]] || die "$l has SONAME '$soname'"
+    cp "$so" "$ROOT/app/src/main/jniLibs/$ANDROID_ABI/$l"
+    echo "$l -> jniLibs"
+  done
+}
+
 build_pygame() {
   fetch
   [[ -d "$WORK/sdl2-install/include/SDL2" ]] || die "run the sdl2 stage first"
@@ -100,10 +136,11 @@ PY
   # source tree (copied into the build dir) and refer to it by relative path.
   mkdir -p sdl2/include sdl2/lib
   cp -r "$SDL/include/SDL2" sdl2/include/
-  cp "$(find "$SDL" -name libSDL2.so | head -1)" sdl2/lib/
-  sed -e "s|{sdl_includes}|-Isdl2/include/SDL2 -Lsdl2/lib|g" buildconfig/Setup.Android.SDL2.in \
-    | grep -vE '\$\((FONT|IMAGE|MIXER|FREETYPE|PORTMIDI|PORTTIME)\)' \
-    | grep -vE '^(FONT|IMAGE|MIXER|FREETYPE)[[:space:]]*=' > Setup
+  for l in libSDL2.so libSDL2_image.so libSDL2_mixer.so libSDL2_ttf.so; do cp "$(find "$SDL" -name "$l" | head -1)" sdl2/lib/; done
+  INC="-Isdl2/include/SDL2 -Lsdl2/lib"
+  sed -e "s|{sdl_includes}|$INC|g" -e "s|{sdl_ttf_includes}|$INC|g" -e "s|{sdl_image_includes}|$INC|g" -e "s|{sdl_mixer_includes}|$INC|g" buildconfig/Setup.Android.SDL2.in \
+    | grep -vE '\$\((FREETYPE|PORTMIDI|PORTTIME)\)' \
+    | grep -vE '^FREETYPE[[:space:]]*=' > Setup
   ! grep -q '{' Setup || die "unresolved placeholder in generated Setup"
 
   # 2. Chaquopy recipe (local source path, explicit python host requirement).
@@ -173,7 +210,7 @@ PY
 
   # 4. Build. Output: server/pypi/dist/pygame-ce/*.whl
   cd server/pypi
-  export EXTRA_AVAILABLE_LIBS=libSDL2.so
+  export EXTRA_AVAILABLE_LIBS="libSDL2.so libSDL2_image.so libSDL2_mixer.so libSDL2_ttf.so"
   ./build-wheel.py --python "$PYTHON_VERSION" --abi "$ANDROID_ABI" "$R"
   whl="$(ls -t dist/pygame-ce/pygame_ce-*.whl 2>/dev/null | head -1)"
   [[ -n "$whl" ]] || die "no wheel found under server/pypi/dist/pygame-ce"
@@ -195,7 +232,7 @@ verify() {
 }
 
 want preflight && preflight
-want sdl2      && build_sdl2
+want sdl2      && { build_sdl2; build_extras; }
 want pygame    && build_pygame
 want verify    && verify
 echo "done. Nothing here proves it runs; run the on-device test in README.md."
