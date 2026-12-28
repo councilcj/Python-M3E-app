@@ -26,6 +26,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Validate curriculum (every lesson solution, predict answer and game runs headless)
+        run: |
+          pip install pygame-ce 2>&1 | tail -1
+          python tools/build_curriculum.py 2>&1 | tee curriculum-check.log
+          git diff --exit-code app/src/main/assets/curriculum.json
+
       - name: Install NDK, CMake, platform
         run: |
           # ubuntu-24.04 runners ship the Android SDK; no setup action needed.
@@ -51,7 +57,7 @@ jobs:
       - name: Surface errors as annotations
         if: failure()
         run: |
-          for f in sdk-setup.log wheel-build.log gradle-build.log; do
+          for f in curriculum-check.log sdk-setup.log wheel-build.log gradle-build.log; do
             [ -f "$f" ] || continue
             body="$(tail -n 60 "$f" | tail -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g')"
             echo "::error title=tail of $f::$body"
@@ -66,6 +72,7 @@ jobs:
           name: m0-logs
           path: |
             sdk-setup.log
+            curriculum-check.log
             wheel-build.log
             gradle-build.log
             wheel/build/sdl2-build/CMakeFiles/CMakeError.log

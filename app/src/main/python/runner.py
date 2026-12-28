@@ -1,4 +1,5 @@
 """Run lesson/IDE code in-process with captured output, fake input(), and a hard timeout."""
+import os
 import builtins
 import ctypes
 import io
@@ -6,6 +7,7 @@ import json
 import sys
 import threading
 import traceback
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 from friendly import explain
 

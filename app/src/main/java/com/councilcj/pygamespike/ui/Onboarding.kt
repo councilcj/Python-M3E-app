@@ -162,6 +162,7 @@ private fun Choice(title: String, sub: String, selected: Boolean, onClick: () ->
 @Composable
 private fun FirstWin(vm: AppViewModel, haptics: Boolean, onDone: () -> Unit) {
     val ctx = LocalContext.current
+    val fx = LocalFx.current
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("print(\"Hello, World!\")") }
     var result by remember { mutableStateOf<RunResult?>(null) }
@@ -185,9 +186,9 @@ private fun FirstWin(vm: AppViewModel, haptics: Boolean, onDone: () -> Unit) {
                         result = r; running = false
                         if (r.ok && r.stdout.isNotBlank()) {
                             won = true; burst++
-                            Haptics.levelUp(ctx, haptics)
+                            fx.levelUp(ctx)
                             vm.award("L0-hello", 25) {}
-                        } else if (!r.ok) Haptics.error(ctx, haptics)
+                        } else if (!r.ok) fx.error(ctx)
                     }
                 }, Modifier.fillMaxWidth(), enabled = !running)
             }
@@ -197,7 +198,7 @@ private fun FirstWin(vm: AppViewModel, haptics: Boolean, onDone: () -> Unit) {
                     Text("🌱", fontSize = 120.sp)
                 }
                 Text("INITIATE", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
-                Text("You just wrote Python. You're in.", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                Text("You just wrote Python. You're in.", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 8.dp))
                 Text("+$xp XP", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(vertical = 24.dp))
                 BouncyButton("Enter the game 🎮", { vm.finishOnboarding(); onDone() }, Modifier.fillMaxWidth())
             }

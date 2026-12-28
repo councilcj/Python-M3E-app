@@ -15,7 +15,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -25,8 +27,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.councilcj.pygamespike.ui.BossScreen
+import com.councilcj.pygamespike.ui.DrillScreen
+import com.councilcj.pygamespike.ui.Fx
 import com.councilcj.pygamespike.ui.HomeScreen
 import com.councilcj.pygamespike.ui.LessonScreen
+import com.councilcj.pygamespike.ui.LocalFx
 import com.councilcj.pygamespike.ui.OnboardingScreen
 import com.councilcj.pygamespike.ui.PyTheme
 
@@ -40,32 +46,39 @@ class MainActivity : ComponentActivity() {
             val st by vm.state.collectAsState()
             val s = st
             PyTheme(seed = Color(s?.seedColor ?: 0xFFFF4081.toInt()), useDynamic = s?.useDynamic ?: false) {
-                if (s == null) {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
-                        Text("🐍", style = MaterialTheme.typography.displayLarge)
-                    }
-                } else {
-                    val nav = rememberNavController()
-                    val start = remember { if (s.onboarded) "home" else "onboarding" }
-                    NavHost(
-                        navController = nav, startDestination = start,
-                        enterTransition = { fadeIn(spring(stiffness = Spring.StiffnessMedium)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.92f) },
-                        exitTransition = { fadeOut(spring(stiffness = Spring.StiffnessMedium)) },
-                        popEnterTransition = { fadeIn(spring(stiffness = Spring.StiffnessMedium)) },
-                        popExitTransition = { fadeOut(spring(stiffness = Spring.StiffnessMedium)) + scaleOut(targetScale = 0.92f) },
-                    ) {
-                        composable("onboarding") {
-                            OnboardingScreen(vm) { nav.navigate("home") { popUpTo("onboarding") { inclusive = true } } }
-                        }
-                        composable("home") {
-                            HomeScreen(
-                                vm,
-                                onOpenLesson = { nav.navigate("lesson/$it") },
-                                onReset = { nav.navigate("onboarding") { popUpTo("home") { inclusive = true } } },
-                            )
-                        }
-                        composable("lesson/{id}") { entry ->
-                            LessonScreen(vm, entry.arguments?.getString("id") ?: "") { nav.popBackStack() }
+                // Surface provides the content colour: without it plain Text is black on our dark background.
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+                    CompositionLocalProvider(LocalFx provides Fx(s?.haptics ?: true, s?.sound ?: true)) {
+                        if (s == null) {
+                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+                                Text("🐍", style = MaterialTheme.typography.displayLarge)
+                            }
+                        } else {
+                            val nav = rememberNavController()
+                            val start = remember { if (s.onboarded) "home" else "onboarding" }
+                            NavHost(
+                                navController = nav, startDestination = start,
+                                enterTransition = { fadeIn(spring(stiffness = Spring.StiffnessMedium)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.92f) },
+                                exitTransition = { fadeOut(spring(stiffness = Spring.StiffnessMedium)) },
+                                popEnterTransition = { fadeIn(spring(stiffness = Spring.StiffnessMedium)) },
+                                popExitTransition = { fadeOut(spring(stiffness = Spring.StiffnessMedium)) + scaleOut(targetScale = 0.92f) },
+                            ) {
+                                composable("onboarding") {
+                                    OnboardingScreen(vm) { nav.navigate("home") { popUpTo("onboarding") { inclusive = true } } }
+                                }
+                                composable("home") {
+                                    HomeScreen(
+                                        vm,
+                                        onOpenLesson = { nav.navigate("lesson/$it") },
+                                        onOpenBoss = { nav.navigate("boss/$it") },
+                                        onOpenDrill = { practice -> nav.navigate("drill/$practice") },
+                                        onReset = { nav.navigate("onboarding") { popUpTo("home") { inclusive = true } } },
+                                    )
+                                }
+                                composable("lesson/{id}") { e -> LessonScreen(vm, e.arguments?.getString("id") ?: "") { nav.popBackStack() } }
+                                composable("boss/{n}") { e -> BossScreen(vm, e.arguments?.getString("n")?.toIntOrNull() ?: 1) { nav.popBackStack() } }
+                                composable("drill/{practice}") { e -> DrillScreen(vm, e.arguments?.getString("practice") == "true") { nav.popBackStack() } }
+                            }
                         }
                     }
                 }
