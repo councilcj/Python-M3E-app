@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,7 +70,7 @@ fun SwatchRow(selected: Int, onPick: (Color) -> Unit) {
         SWATCHES.chunked(4).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 row.forEach { c ->
-                    val on = c.value.toInt() == selected || androidx.compose.ui.graphics.toArgb(c) == selected
+                    val on = c.toArgb() == selected
                     val scale by animateFloatAsState(if (on) 1.18f else 1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium), label = "sw")
                     Box(
                         Modifier.size(64.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape).background(c)

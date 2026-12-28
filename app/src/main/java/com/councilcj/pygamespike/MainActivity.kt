@@ -1,0 +1,75 @@
+package com.councilcj.pygamespike
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.councilcj.pygamespike.ui.HomeScreen
+import com.councilcj.pygamespike.ui.LessonScreen
+import com.councilcj.pygamespike.ui.OnboardingScreen
+import com.councilcj.pygamespike.ui.PyTheme
+
+class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val st by vm.state.collectAsState()
+            val s = st
+            PyTheme(seed = Color(s?.seedColor ?: 0xFFFF4081.toInt()), useDynamic = s?.useDynamic ?: false) {
+                if (s == null) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+                        Text("🐍", style = MaterialTheme.typography.displayLarge)
+                    }
+                } else {
+                    val nav = rememberNavController()
+                    val start = remember { if (s.onboarded) "home" else "onboarding" }
+                    NavHost(
+                        navController = nav, startDestination = start,
+                        enterTransition = { fadeIn(spring(stiffness = Spring.StiffnessMedium)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.92f) },
+                        exitTransition = { fadeOut(spring(stiffness = Spring.StiffnessMedium)) },
+                        popEnterTransition = { fadeIn(spring(stiffness = Spring.StiffnessMedium)) },
+                        popExitTransition = { fadeOut(spring(stiffness = Spring.StiffnessMedium)) + scaleOut(targetScale = 0.92f) },
+                    ) {
+                        composable("onboarding") {
+                            OnboardingScreen(vm) { nav.navigate("home") { popUpTo("onboarding") { inclusive = true } } }
+                        }
+                        composable("home") {
+                            HomeScreen(
+                                vm,
+                                onOpenLesson = { nav.navigate("lesson/$it") },
+                                onReset = { nav.navigate("onboarding") { popUpTo("home") { inclusive = true } } },
+                            )
+                        }
+                        composable("lesson/{id}") { entry ->
+                            LessonScreen(vm, entry.arguments?.getString("id") ?: "") { nav.popBackStack() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
