@@ -35,6 +35,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setGoal(g: String) = viewModelScope.launch { prefs.setGoal(g) }
     fun setMinutes(m: Int) = viewModelScope.launch { prefs.setMinutes(m) }
     fun setHaptics(v: Boolean) = viewModelScope.launch { prefs.setHaptics(v) }
+    fun setSound(v: Boolean) = viewModelScope.launch { prefs.setSound(v) }
     fun saveIde(code: String) = viewModelScope.launch { prefs.saveIde(code) }
     fun finishOnboarding() = viewModelScope.launch { prefs.finishOnboarding() }
     fun reset() = viewModelScope.launch { prefs.reset() }
@@ -49,7 +50,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun awardLesson(lesson: Lesson, onResult: (Award) -> Unit) = award(lesson.id, lesson.xp, onResult)
+    fun awardLesson(lesson: Lesson, bonus: Int, onResult: (Award) -> Unit) {
+        award(lesson.id, lesson.xp + bonus, onResult)
+        viewModelScope.launch { prefs.enqueueCards(lesson.drills.indices.map { "${lesson.id}#$it" }) }
+    }
+
+    /** XP with no "done" tracking (drill sessions can be repeated). */
+    fun addXp(xp: Int, onResult: (Award) -> Unit) {
+        viewModelScope.launch {
+            val st = state.value ?: UserState()
+            prefs.addXp(xp)
+            onResult(Award(xp, Ranks.of(st.xp), Ranks.of(st.xp + xp), true))
+        }
+    }
+
+    fun gradeCards(results: Map<String, Boolean>) = viewModelScope.launch { prefs.gradeCards(results) }
 
     /** Writes the script to app storage and starts the SDL-powered GameActivity. */
     fun launchGame(ctx: Context, name: String, code: String) {
@@ -58,5 +73,4 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ctx.startActivity(Intent(ctx, GameActivity::class.java).putExtra(GameActivity.EXTRA_SCRIPT, file.absolutePath))
     }
 
-    fun nextLesson(st: UserState): Lesson? = Curriculum.nextUp(st.done)
 }
