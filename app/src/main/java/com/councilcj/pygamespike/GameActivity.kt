@@ -49,7 +49,7 @@ class GameActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
         savedStateController.performRestore(savedInstanceState)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
 
-        scriptPath = intent?.getStringExtra(EXTRA_SCRIPT)
+        scriptPath = intent?.getStringExtra(EXTRA_SCRIPT) ?: bundledGame()
         super.onCreate(savedInstanceState) // SDL: loads libs, creates mSurface + mLayout, setContentView(mLayout)
         if (mBrokenLibraries) {
             Log.e(TAG, "SDL libraries failed to load; see SDL's own dialog / logcat. Not hosting in Compose.")
@@ -76,6 +76,27 @@ class GameActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
                 }
             }
         })
+    }
+
+    /** Standalone builds ship the user's project in assets/game; unpack it and run its main.py. */
+    private fun bundledGame(): String? = try {
+        if (assets.list("game").isNullOrEmpty()) null
+        else {
+            val dst = java.io.File(filesDir, "bundled_game").apply { deleteRecursively() }
+            copyAssets("game", dst)
+            java.io.File(dst, "main.py").absolutePath
+        }
+    } catch (t: Throwable) { Log.e(TAG, "bundled game failed", t); null }
+
+    private fun copyAssets(path: String, dst: java.io.File) {
+        val kids = assets.list(path) ?: emptyArray()
+        if (kids.isNotEmpty()) {
+            dst.mkdirs()
+            kids.forEach { copyAssets("$path/$it", java.io.File(dst, it)) }
+        } else try {
+            dst.parentFile?.mkdirs()
+            assets.open(path).use { i -> dst.outputStream().use { o -> i.copyTo(o) } }
+        } catch (_: java.io.FileNotFoundException) { dst.mkdirs() }
     }
 
     override fun onStart() { super.onStart(); lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START) }

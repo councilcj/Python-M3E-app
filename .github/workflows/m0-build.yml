@@ -7,6 +7,9 @@ on:
     branches: [milestone-0-pygame-spike]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -49,10 +52,29 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
           ./wheel/build-wheel.sh 2>&1 | tee wheel-build.log
 
+      - name: List pygame modules in the wheel
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile
+          w = glob.glob("app/wheelhouse/*.whl")[0]
+          mods = sorted({n.split('/')[-1].split('.')[0] for n in zipfile.ZipFile(w).namelist() if n.endswith('.so')})
+          print("::notice title=wheel modules::" + ", ".join(mods))
+          PY
+
       - name: Build debug APK
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
           ./gradlew assembleDebug -PbuildPython="$(command -v python3.12)" --stacktrace 2>&1 | tee gradle-build.log
+
+      - name: Publish prebuilt native libs (used by the cloud compiler's Android target)
+        if: success() && github.ref == 'refs/heads/milestone-0-pygame-spike'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete native-latest --yes --cleanup-tag || true
+          gh release create native-latest --prerelease --target "$GITHUB_SHA" \
+            --title "Prebuilt native libs" --notes "SDL2 + add-ons and the pygame-ce Android wheel, built by CI." \
+            app/wheelhouse/*.whl app/src/main/jniLibs/arm64-v8a/*.so
 
       - name: Surface errors as annotations
         if: failure()
