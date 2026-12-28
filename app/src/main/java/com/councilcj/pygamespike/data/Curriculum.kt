@@ -81,15 +81,15 @@ object Curriculum {
 
     private fun JSONArray.strings(): List<String> = List(length()) { getString(it) }
     private fun JSONArray.objs(): List<JSONObject> = List(length()) { getJSONObject(it) }
-    private fun JSONObject.opt(k: String): String? = optString(k, "").takeIf { it.isNotEmpty() }
+    private fun JSONObject.optStr(k: String): String? = optString(k, "").takeIf { it.isNotEmpty() }
 
     private fun step(o: JSONObject): Step = when (val t = o.getString("t")) {
         "info" -> Info(o.getString("title"), o.getString("body"), o.optString("emoji", "✨"))
         "flip" -> Flip(o.getString("front"), o.getString("back"))
         "quiz" -> Quiz(o.getString("q"), o.getJSONArray("opts").strings(), o.getInt("ans"), o.getString("why"))
         "code" -> CodeStep(
-            o.getString("prompt"), o.getString("starter"), o.opt("expect"), o.opt("exact"), o.opt("forbid"),
-            o.optString("hint", ""), o.optJSONArray("inputs")?.strings() ?: emptyList(), o.optBoolean("game"), o.opt("solution"),
+            o.getString("prompt"), o.getString("starter"), o.optStr("expect"), o.optStr("exact"), o.optStr("forbid"),
+            o.optString("hint", ""), o.optJSONArray("inputs")?.strings() ?: emptyList(), o.optBoolean("game"), o.optStr("solution"),
         )
         "predict" -> Predict(o.getString("code"), o.getJSONArray("opts").strings(), o.getInt("ans"), o.optString("why", ""))
         "fill" -> Fill(o.getString("prompt"), o.getString("code"), o.getJSONArray("blanks").strings(), o.getJSONArray("extra").strings())
