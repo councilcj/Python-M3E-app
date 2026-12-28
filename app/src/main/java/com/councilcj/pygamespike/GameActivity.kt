@@ -23,7 +23,6 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.chaquo.python.Python
-import com.chaquo.python.android.AndroidPlatform
 import org.libsdl.app.SDLActivity
 
 /**
@@ -32,7 +31,7 @@ import org.libsdl.app.SDLActivity
  * Compose AndroidView. SDLActivity is not a ComponentActivity, so we implement the three owners
  * Compose needs and publish them both as view-tree owners and as CompositionLocals.
  */
-class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
+class GameActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateController = SavedStateRegistryController.create(this)
@@ -50,8 +49,7 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
         savedStateController.performRestore(savedInstanceState)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
 
-        if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
-
+        scriptPath = intent?.getStringExtra(EXTRA_SCRIPT)
         super.onCreate(savedInstanceState) // SDL: loads libs, creates mSurface + mLayout, setContentView(mLayout)
         if (mBrokenLibraries) {
             Log.e(TAG, "SDL libraries failed to load; see SDL's own dialog / logcat. Not hosting in Compose.")
@@ -95,15 +93,18 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
     }
 
     companion object {
-        private const val TAG = "MainActivity"
+        private const val TAG = "GameActivity"
 
-        /** Called from native SDL_main (pymain.c) on SDLThread. Output of main.py -> logcat tag python.stdout. */
+        const val EXTRA_SCRIPT = "script"
+        @Volatile var scriptPath: String? = null
+
+        /** Called from native SDL_main (pymain.c) on SDLThread. Output goes to logcat tag python.stdout. */
         @JvmStatic
         fun runPython() {
             try {
-                Python.getInstance().getModule("main").callAttr("run")
+                Python.getInstance().getModule("game_runner").callAttr("run", scriptPath ?: "")
             } catch (t: Throwable) {
-                Log.e(TAG, "main.run() failed", t)
+                Log.e(TAG, "game_runner.run() failed", t)
             }
         }
     }

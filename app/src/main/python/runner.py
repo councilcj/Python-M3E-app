@@ -1,0 +1,65 @@
+"""Run lesson/IDE code in-process with captured output, fake input(), and a hard timeout."""
+import builtins
+import ctypes
+import io
+import json
+import sys
+import threading
+import traceback
+
+from friendly import explain
+
+MAX_CHARS = 60000
+
+
+class _Timeout(BaseException):
+    pass
+
+
+class _Cap(io.StringIO):
+    def write(self, s):
+        if self.tell() > MAX_CHARS:
+            raise _Timeout()
+        return super().write(s)
+
+
+def run_code(code, inputs_json, timeout):
+    inputs = list(json.loads(inputs_json))
+    out = _Cap()
+    res = {"ok": True, "error": None}
+
+    def fake_input(prompt=""):
+        out.write(str(prompt))
+        v = inputs.pop(0) if inputs else ""
+        out.write(v + "\n")
+        return v
+
+    def target():
+        env = {"__name__": "__main__", "__builtins__": dict(vars(builtins))}
+        env["__builtins__"]["input"] = fake_input
+        try:
+            exec(compile(code, "<lesson>", "exec"), env)
+        except BaseException as e:  # noqa: BLE001 - we report everything
+            res["ok"] = False
+            res["error"] = explain(type(e), e, e.__traceback__, code,
+                                   raw="".join(traceback.format_exception_only(type(e), e)).strip())
+
+    # Syntax errors are reported without running anything.
+    try:
+        compile(code, "<lesson>", "exec")
+    except SyntaxError as e:
+        err = explain(type(e), e, None, code, raw=f"{type(e).__name__}: {e}")
+        return json.dumps({"ok": False, "stdout": "", "error": err})
+
+    old_out, old_err = sys.stdout, sys.stderr
+    sys.stdout = sys.stderr = out
+    try:
+        t = threading.Thread(target=target, daemon=True)
+        t.start()
+        t.join(timeout)
+        if t.is_alive():
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident), ctypes.py_object(_Timeout))
+            t.join(1.0)
+    finally:
+        sys.stdout, sys.stderr = old_out, old_err
+    return json.dumps({"ok": res["ok"], "stdout": out.getvalue()[:MAX_CHARS], "error": res["error"]})

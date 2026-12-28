@@ -1,0 +1,62 @@
+package com.councilcj.pygamespike
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.councilcj.pygamespike.data.Curriculum
+import com.councilcj.pygamespike.data.Lesson
+import com.councilcj.pygamespike.data.Prefs
+import com.councilcj.pygamespike.data.PyRunner
+import com.councilcj.pygamespike.data.Rank
+import com.councilcj.pygamespike.data.Ranks
+import com.councilcj.pygamespike.data.UserState
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+
+data class Award(val gained: Int, val before: Rank, val after: Rank, val firstTime: Boolean)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val prefs = Prefs(app)
+    val runner = PyRunner()
+
+    val state: StateFlow<UserState?> =
+        prefs.state.map<UserState, UserState?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setSeed(c: Color) = viewModelScope.launch { prefs.setSeed(c.toArgb()) }
+    fun setDynamic(v: Boolean) = viewModelScope.launch { prefs.setDynamic(v) }
+    fun setGoal(g: String) = viewModelScope.launch { prefs.setGoal(g) }
+    fun setMinutes(m: Int) = viewModelScope.launch { prefs.setMinutes(m) }
+    fun setHaptics(v: Boolean) = viewModelScope.launch { prefs.setHaptics(v) }
+    fun saveIde(code: String) = viewModelScope.launch { prefs.saveIde(code) }
+    fun finishOnboarding() = viewModelScope.launch { prefs.finishOnboarding() }
+    fun reset() = viewModelScope.launch { prefs.reset() }
+
+    fun award(id: String, xp: Int, onResult: (Award) -> Unit) {
+        viewModelScope.launch {
+            val st = state.value ?: UserState()
+            val first = id !in st.done
+            val gained = if (first) xp else 5
+            prefs.award(id, gained)
+            onResult(Award(gained, Ranks.of(st.xp), Ranks.of(st.xp + gained), first))
+        }
+    }
+
+    fun awardLesson(lesson: Lesson, onResult: (Award) -> Unit) = award(lesson.id, lesson.xp, onResult)
+
+    /** Writes the script to app storage and starts the SDL-powered GameActivity. */
+    fun launchGame(ctx: Context, name: String, code: String) {
+        val dir = File(ctx.filesDir, "projects/$name").apply { mkdirs() }
+        val file = File(dir, "main.py").apply { writeText(code) }
+        ctx.startActivity(Intent(ctx, GameActivity::class.java).putExtra(GameActivity.EXTRA_SCRIPT, file.absolutePath))
+    }
+
+    fun nextLesson(st: UserState): Lesson? = Curriculum.nextUp(st.done)
+}

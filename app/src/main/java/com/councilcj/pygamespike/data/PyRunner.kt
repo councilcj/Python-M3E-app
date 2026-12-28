@@ -1,0 +1,54 @@
+package com.councilcj.pygamespike.data
+
+import com.chaquo.python.Python
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class FixAction(val kind: String, val line: Int, val old: String, val new: String)
+data class PyError(val line: Int, val headline: String, val tip: String, val fix: FixAction?, val raw: String)
+data class RunResult(val ok: Boolean, val stdout: String, val error: PyError?)
+
+class PyRunner {
+    suspend fun run(code: String, inputs: List<String> = emptyList(), timeoutSec: Double = 5.0): RunResult =
+        withContext(Dispatchers.Default) {
+            try {
+                val json = Python.getInstance().getModule("runner")
+                    .callAttr("run_code", code, JSONArray(inputs).toString(), timeoutSec)
+                    .toString()
+                parse(JSONObject(json))
+            } catch (t: Throwable) {
+                RunResult(false, "", PyError(0, "The Python engine hiccuped.", t.message ?: "Try again.", null, t.toString()))
+            }
+        }
+
+    private fun parse(o: JSONObject): RunResult {
+        val e = o.optJSONObject("error")
+        val err = e?.let {
+            val f = it.optJSONObject("fix")
+            PyError(
+                line = it.optInt("line"),
+                headline = it.optString("headline"),
+                tip = it.optString("tip"),
+                fix = f?.let { fx -> FixAction(fx.optString("kind"), fx.optInt("line"), fx.optString("old"), fx.optString("new")) },
+                raw = it.optString("raw"),
+            )
+        }
+        return RunResult(o.optBoolean("ok"), o.optString("stdout"), err)
+    }
+
+    companion object {
+        fun applyFix(code: String, fix: FixAction): String {
+            val lines = code.split("\n").toMutableList()
+            val i = fix.line - 1
+            if (i !in lines.indices) return code
+            lines[i] = when (fix.kind) {
+                "append" -> lines[i].trimEnd() + fix.new
+                "replace" -> if (fix.old.isNotEmpty() && lines[i].contains(fix.old)) lines[i].replaceFirst(fix.old, fix.new) else fix.new
+                else -> lines[i]
+            }
+            return lines.joinToString("\n")
+        }
+    }
+}
