@@ -10,3 +10,7 @@ captures/
 wheel/build/
 app/wheelhouse/*.whl
 app/src/main/jniLibs/**/*.so
+__pycache__/
+*.pyc
+tools/*.png
+tools/*.wav
