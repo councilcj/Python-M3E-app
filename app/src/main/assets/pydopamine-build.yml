@@ -24,7 +24,7 @@ jobs:
           import json, os
           cfg = json.load(open("pydopamine-build.json"))
           t = cfg.get("targets", [])
-          osmap = {"windows": "windows-latest", "linux": "ubuntu-latest", "macos": "macos-14"}
+          osmap = {"windows": "windows-latest", "linux": "ubuntu-latest", "macos": "macos-15"}
           desktop = [{"os": osmap[x], "target": x} for x in t if x in osmap]
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write("desktop=" + json.dumps(desktop) + "\n")
@@ -141,13 +141,17 @@ jobs:
           python-version: "3.12"
       - name: Fetch the app template and prebuilt SDL2 + pygame libs
         shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           import json, os, subprocess, urllib.request, shutil
           cfg = json.load(open("pydopamine-build.json"))
           repo = cfg.get("templateRepo", "councilcj/Python-M3E-app")
           ref = cfg.get("templateRef", "milestone-0-pygame-spike")
           subprocess.check_call(["git", "clone", "--depth", "1", "--branch", ref, f"https://github.com/{repo}.git", "template"])
-          rel = json.load(urllib.request.urlopen(f"https://api.github.com/repos/{repo}/releases/tags/native-latest"))
+          req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/tags/native-latest",
+                                       headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "User-Agent": "pydopamine"})
+          rel = json.load(urllib.request.urlopen(req))
           os.makedirs("template/app/wheelhouse", exist_ok=True)
           os.makedirs("template/app/src/main/jniLibs/arm64-v8a", exist_ok=True)
           for a in rel["assets"]:
