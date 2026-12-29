@@ -4,8 +4,7 @@
   "entry": "main.py",
   "targets": [
     "android",
-    "macos",
-    "linux"
+    "macos"
   ],
   "tool": "pyinstaller",
   "mode": "onefile",

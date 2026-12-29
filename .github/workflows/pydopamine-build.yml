@@ -24,7 +24,7 @@ jobs:
           import json, os
           cfg = json.load(open("pydopamine-build.json"))
           t = cfg.get("targets", [])
-          osmap = {"windows": "windows-latest", "linux": "ubuntu-latest", "macos": "macos-latest"}
+          osmap = {"windows": "windows-latest", "linux": "ubuntu-latest", "macos": "macos-14"}
           desktop = [{"os": osmap[x], "target": x} for x in t if x in osmap]
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write("desktop=" + json.dumps(desktop) + "\n")
@@ -195,6 +195,14 @@ jobs:
           export ANDROID_NDK_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/27.3.13750724"
           chmod +x gradlew
           ./gradlew assembleDebug -PbuildPython="$(command -v python3.12)" --stacktrace
+      - name: Inspect the APK
+        run: |
+          APK=template/app/build/outputs/apk/debug/app-debug.apk
+          AAPT2="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/34.0.0/aapt2"
+          INFO="$("$AAPT2" dump badging "$APK" | grep -E "^package:|launchable-activity|application-label:" | tr '\n' ' ')"
+          GAME="$(unzip -l "$APK" | grep -c 'assets/game/' || true)"
+          SO="$(unzip -l "$APK" | grep -o 'lib/arm64-v8a/lib[A-Za-z0-9_]*\.so' | tr '\n' ' ')"
+          echo "::notice title=APK::$INFO | game files in APK: $GAME | native libs: $SO"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
