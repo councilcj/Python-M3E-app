@@ -24,7 +24,7 @@ jobs:
           import json, os
           cfg = json.load(open("pydopamine-build.json"))
           t = cfg.get("targets", [])
-          osmap = {"windows": "windows-latest", "linux": "ubuntu-latest", "macos": "macos-latest"}
+          osmap = {"windows": "windows-latest", "linux": "ubuntu-latest", "macos": "macos-14"}
           desktop = [{"os": osmap[x], "target": x} for x in t if x in osmap]
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write("desktop=" + json.dumps(desktop) + "\n")
