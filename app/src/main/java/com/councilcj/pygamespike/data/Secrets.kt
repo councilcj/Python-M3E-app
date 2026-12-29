@@ -7,7 +7,8 @@ import androidx.security.crypto.MasterKey
 
 /** Keeps the GitHub token encrypted with a hardware-backed key where available. */
 class Secrets(ctx: Context) {
-    val encrypted: Boolean
+    var encrypted = false
+        private set
     private val prefs: SharedPreferences = try {
         val key = MasterKey.Builder(ctx).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
         EncryptedSharedPreferences.create(
@@ -16,7 +17,6 @@ class Secrets(ctx: Context) {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         ).also { encrypted = true }
     } catch (_: Throwable) {
-        encrypted = false
         ctx.getSharedPreferences("pydopamine_secrets_plain", Context.MODE_PRIVATE)
     }
 
