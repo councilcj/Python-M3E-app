@@ -10,7 +10,7 @@ import types
 os.environ.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", PYGAME_HIDE_SUPPORT_PROMPT="1")
 sys.path.insert(0, os.path.dirname(__file__))
 from dsl import run  # noqa: E402
-from content import part1, part2, part3  # noqa: E402
+from content import part1, part2, part3, part4  # noqa: E402
 import pygame  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "assets", "curriculum.json")
@@ -143,7 +143,7 @@ def validate_step(where, s, drill):
         bad(where, f"{t} is not allowed as a drill")
 
 
-levels = part1.LEVELS + part2.LEVELS + part3.LEVELS
+levels = part1.LEVELS + part2.LEVELS + part3.LEVELS + part4.LEVELS
 ids, total_xp, nsteps, ndrills = set(), 0, 0, 0
 for lv in levels:
     pool = 0

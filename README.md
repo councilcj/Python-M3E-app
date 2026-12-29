@@ -4,16 +4,25 @@ A gamified Android app that teaches Python to ADHD brains, ending in real Pygame
 Kotlin + Jetpack Compose (Material 3, springy/high-saturation styling), Python via Chaquopy,
 real pygame-ce rendered through SDL2.
 
-> **Status: v0.2.0 builds in CI. Pygame rendering and the v0.1.0 onboarding were confirmed on a device by screenshot.
-> The v0.2.0 lessons, drills, bosses and sound have not been run on a device yet; expect rough edges.**
+> **Status: v0.3.0 builds in CI. Pygame rendering and the v0.1.0 onboarding were confirmed on a device by screenshot.
+> Everything added since (lessons, Workshop tools, new pygame media modules) has not been run on a device yet.**
 
-## What works in v0.2.0
-- Onboarding with an instant "Hello, World!" win; ranks, XP, streak, combos, confetti, haptics and synthesized sound.
-- **15 levels, 46 micro-lessons, 111 drills, 15 boss fights** (variables to classes, sprites and a full game engine).
-- Learning that sticks: predict-the-output, fill-the-blank, put-lines-in-order, bug hunts, type-it-from-memory,
-  a daily **spaced-repetition drill** (Leitner boxes) and boss fights with 3 lives.
-- Code lab: highlighting, auto-indent, symbol row, Friendly Errors with a Fix it button, "show me the answer" after 2 misses.
-- Pygame lessons launch real games in a separate SDL activity.
+## What works in v0.3.0
+**Learning:** onboarding win, ranks/XP/streak/combos, **16 levels, 49 lessons, 118 drills, 16 boss fights**, spaced-repetition
+daily drill, predict/fill/order/bug-hunt/recall exercises, friendly errors, haptics, synthesized sound.
+
+**Workshop** (new tab):
+- **Code lab:** real projects (`main.py`, extra `.py` files, `assets/`), run as a script or launch as a game.
+- **Studio:** import PNG/WAV/OGG, an sfxr-style **sound generator** (saves WAV), a **pixel sprite editor** (saves PNG), and
+  "test in a game" previews.
+- **Terminal:** a persistent Python console and a real `sh` shell (no TTY, so no full-screen programs).
+- **Root:** locked behind a warning, typed word and 2-second hold; root shell with a block/confirm guard, ADB over Wi-Fi,
+  System Python via Termux, and a `rootlib` Python module. Locks again on every app start.
+- **Compiler:** pushes your project to a GitHub repo you own and builds in GitHub Actions. Targets: **Windows, macOS, Linux**
+  (PyInstaller or Nuitka, single file or folder) and **Android** (a standalone APK from this app's SDL stack).
+  **iOS is not supported** (needs Xcode and Apple signing; pygame does not run on iOS).
+
+**Pygame on device now has `image` (PNG/JPG), `mixer` (WAV/OGG/MP3), `font` and the core modules** (SDL2_image/mixer/ttf are built in CI).
 
 ## Content pipeline
 Lessons live in `tools/content/*.py` and compile to `app/src/main/assets/curriculum.json`.
@@ -21,9 +30,12 @@ Lessons live in `tools/content/*.py` and compile to `app/src/main/assets/curricu
 predict answers are computed from real output, bug lines really fail, and every pygame game runs headless.
 CI re-runs it and fails if the JSON is stale.
 
+## Cloud compiler from a computer
+`GITHUB_TOKEN=... python3 tools/push_build_branch.py --repo me/mygame --project ./mygame --name MyGame --targets windows,linux,macos,android --wait`
+does exactly what the app does (token needs Contents, Workflows and Actions permissions).
+
 ## Not built yet
-Room database, file manager and asset import, Sound/Sprite studio, full terminal, root mode, pygame text rendering
-(the wheel has no SDL_ttf yet, so games show scores as pips), M3 Expressive-specific components.
+Room database, ads-free cloud sync, full-screen terminal programs, signing for release builds, iOS, `pygame.freetype`/MIDI.
 
 ## Build
 CI (`.github/workflows/m0-build.yml`) builds the SDL2 library, the pygame-ce wheel, and the APK;
