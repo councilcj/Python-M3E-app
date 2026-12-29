@@ -28,6 +28,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.councilcj.pygamespike.ui.BossScreen
+import com.councilcj.pygamespike.ui.BuilderScreen
+import com.councilcj.pygamespike.ui.IdeScreen
+import com.councilcj.pygamespike.ui.RootScreen
+import com.councilcj.pygamespike.ui.StudioScreen
+import com.councilcj.pygamespike.ui.TerminalScreen
 import com.councilcj.pygamespike.ui.DrillScreen
 import com.councilcj.pygamespike.ui.Fx
 import com.councilcj.pygamespike.ui.HomeScreen
@@ -72,11 +77,17 @@ class MainActivity : ComponentActivity() {
                                         onOpenLesson = { nav.navigate("lesson/$it") },
                                         onOpenBoss = { nav.navigate("boss/$it") },
                                         onOpenDrill = { practice -> nav.navigate("drill/$practice") },
+                                        onOpenTool = { nav.navigate(it) },
                                         onReset = { nav.navigate("onboarding") { popUpTo("home") { inclusive = true } } },
                                     )
                                 }
                                 composable("lesson/{id}") { e -> LessonScreen(vm, e.arguments?.getString("id") ?: "") { nav.popBackStack() } }
                                 composable("boss/{n}") { e -> BossScreen(vm, e.arguments?.getString("n")?.toIntOrNull() ?: 1) { nav.popBackStack() } }
+                                composable("ide") { IdeScreen(vm) { nav.popBackStack() } }
+                                composable("studio") { StudioScreen(vm) { nav.popBackStack() } }
+                                composable("terminal") { TerminalScreen(vm) { nav.popBackStack() } }
+                                composable("compile") { BuilderScreen(vm) { nav.popBackStack() } }
+                                composable("root") { RootScreen(vm) { nav.popBackStack() } }
                                 composable("drill/{practice}") { e -> DrillScreen(vm, e.arguments?.getString("practice") == "true") { nav.popBackStack() } }
                             }
                         }

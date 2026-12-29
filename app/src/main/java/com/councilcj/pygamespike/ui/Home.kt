@@ -66,6 +66,7 @@ fun HomeScreen(
     onOpenLesson: (String) -> Unit,
     onOpenBoss: (Int) -> Unit,
     onOpenDrill: (Boolean) -> Unit,
+    onOpenTool: (String) -> Unit,
     onReset: () -> Unit,
 ) {
     val s = vm.state.collectAsState().value ?: return
@@ -75,7 +76,7 @@ fun HomeScreen(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                listOf("🗺️" to "Path", "🧠" to "Drill", "⌨️" to "Code", "⚙️" to "Me").forEachIndexed { i, (icon, label) ->
+                listOf("🗺️" to "Path", "🧠" to "Drill", "🛠️" to "Workshop", "⚙️" to "Me").forEachIndexed { i, (icon, label) ->
                     NavigationBarItem(
                         selected = tab == i, onClick = { tab = i }, label = { Text(label) },
                         icon = {
@@ -91,7 +92,7 @@ fun HomeScreen(
             when (tab) {
                 0 -> PathTab(s, onOpenLesson, onOpenBoss)
                 1 -> DrillTab(s, due, onOpenDrill)
-                2 -> CodeTab(vm, s)
+                2 -> WorkshopTab(onOpenTool)
                 else -> MeTab(vm, s, onReset)
             }
         }
@@ -208,34 +209,6 @@ private fun DrillTab(s: UserState, due: Int, onDrill: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun CodeTab(vm: AppViewModel, s: UserState) {
-    val ctx = LocalContext.current
-    val fx = LocalFx.current
-    val scope = rememberCoroutineScope()
-    var code by remember { mutableStateOf(s.ideCode) }
-    var result by remember { mutableStateOf<RunResult?>(null) }
-    var running by remember { mutableStateOf(false) }
-    LaunchedEffect(code) { delay(600); vm.saveIde(code) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Code lab ⌨️", style = MaterialTheme.typography.headlineLarge)
-        CodeEditor(code, { code = it }, result?.error?.line, minHeight = 200)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BouncyButton(if (running) "Running…" else "Run ▶", {
-                running = true
-                scope.launch {
-                    val r = vm.runner.run(code)
-                    result = r; running = false
-                    if (r.ok) fx.success(ctx) else fx.error(ctx)
-                }
-            }, Modifier.weight(1f), enabled = !running)
-            BouncyButton("Game 🎮", { vm.launchGame(ctx, "sandbox", code) }, Modifier.weight(1f),
-                container = MaterialTheme.colorScheme.secondary, content = MaterialTheme.colorScheme.onSecondary)
-        }
-        OutputPanel(result, running, { fx2 -> code = PyRunner.applyFix(code, fx2); result = null })
-    }
-}
-
-@Composable
 private fun MeTab(vm: AppViewModel, s: UserState, onReset: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -259,6 +232,6 @@ private fun MeTab(vm: AppViewModel, s: UserState, onReset: () -> Unit) {
         BouncyButton(if (confirm) "Tap again to erase progress" else "Reset progress", {
             if (confirm) { vm.reset(); onReset() } else confirm = true
         }, container = MaterialTheme.colorScheme.errorContainer, content = MaterialTheme.colorScheme.onErrorContainer, big = false)
-        Text("PyDopamine 0.2.0 · Terminal, Studio and Root mode are coming in later milestones.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("PyDopamine 0.3.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

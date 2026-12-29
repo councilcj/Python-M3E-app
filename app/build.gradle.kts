@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 1
-        versionName = "0.2.0"
+        versionName = "0.3.0"
 
         // Chaquopy 17 + PEP 738 wheels are 64-bit only; Pixel 7 Pro is arm64.
         ndk { abiFilters += "arm64-v8a" }
