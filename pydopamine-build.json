@@ -3,9 +3,9 @@
   "projectDir": "project",
   "entry": "main.py",
   "targets": [
-    "windows",
-    "linux",
-    "macos"
+    "android",
+    "macos",
+    "linux"
   ],
   "tool": "pyinstaller",
   "mode": "onefile",
