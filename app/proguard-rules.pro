@@ -12,3 +12,9 @@
 -dontwarn com.chaquo.python.**
 
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# Encrypted token storage (Tink): optional compile-time annotations, and protobuf fields it reads by reflection.
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn com.google.crypto.tink.**
+-keepclassmembers class * extends com.google.crypto.tink.shaded.protobuf.GeneratedMessageLite { <fields>; }
