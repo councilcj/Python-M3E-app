@@ -3,8 +3,7 @@
   "projectDir": "project",
   "entry": "main.py",
   "targets": [
-    "android",
-    "macos"
+    "android"
   ],
   "tool": "pyinstaller",
   "mode": "onefile",
