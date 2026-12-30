@@ -38,8 +38,10 @@ does exactly what the app does (token needs Contents, Workflows and Actions perm
 Room database, ads-free cloud sync, full-screen terminal programs, signing for release builds, iOS, `pygame.freetype`/MIDI.
 
 ## Build
-CI (`.github/workflows/m0-build.yml`) builds the SDL2 library, the pygame-ce wheel, and the APK;
-download the `m0-debug-apk` artifact from the latest run. Local build: see `wheel/README.md`, then
+CI (`.github/workflows/m0-build.yml`) builds the SDL2 library, the pygame-ce wheel, and the APKs. Download
+**`m0-release-apk`** (R8-shrunk, non-debuggable, much faster and ~40% smaller); `m0-debug-apk` is for troubleshooting.
+Release builds are signed with your private key if the repo has `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`
+secrets, otherwise with a shared public test key. R8 keep rules for SDL/JNI live in `app/proguard-rules.pro`. Local build: see `wheel/README.md`, then
 `./gradlew assembleDebug -PbuildPython="$(command -v python3.12)"`.
 
 ```bash
