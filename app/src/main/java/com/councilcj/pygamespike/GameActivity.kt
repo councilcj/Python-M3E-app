@@ -123,6 +123,7 @@ class GameActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
         @JvmStatic
         fun runPython() {
             try {
+                PyApp.awaitPython()
                 Python.getInstance().getModule("game_runner").callAttr("run", scriptPath ?: "")
             } catch (t: Throwable) {
                 Log.e(TAG, "game_runner.run() failed", t)

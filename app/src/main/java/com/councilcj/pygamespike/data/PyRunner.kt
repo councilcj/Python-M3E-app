@@ -14,6 +14,7 @@ class PyRunner {
     suspend fun run(code: String, inputs: List<String> = emptyList(), timeoutSec: Double = 5.0, cwd: String = ""): RunResult =
         withContext(Dispatchers.Default) {
             try {
+                com.councilcj.pygamespike.PyApp.awaitPython()
                 val json = Python.getInstance().getModule("runner")
                     .callAttr("run_code", code, JSONArray(inputs).toString(), timeoutSec, cwd)
                     .toString()
@@ -24,19 +25,20 @@ class PyRunner {
         }
 
     suspend fun replStart(cwd: String): String = withContext(Dispatchers.Default) {
-        try { Python.getInstance().getModule("repl").callAttr("start", cwd).toString() } catch (t: Throwable) { "Python REPL failed: ${t.message}" }
+        try { com.councilcj.pygamespike.PyApp.awaitPython(); Python.getInstance().getModule("repl").callAttr("start", cwd).toString() } catch (t: Throwable) { "Python REPL failed: ${t.message}" }
     }
 
     /** Sends one line to the persistent console. Returns (output, needsMoreInput). */
     suspend fun replSend(line: String): Pair<String, Boolean> = withContext(Dispatchers.Default) {
         try {
+            com.councilcj.pygamespike.PyApp.awaitPython()
             val o = JSONObject(Python.getInstance().getModule("repl").callAttr("send", line).toString())
             o.optString("out") to o.optBoolean("more")
         } catch (t: Throwable) { "error: ${t.message}\n" to false }
     }
 
     fun setRootUnlocked(v: Boolean) {
-        try { Python.getInstance().getModule("rootlib").put("UNLOCKED", v) } catch (_: Throwable) {}
+        try { if (Python.isStarted()) Python.getInstance().getModule("rootlib").put("UNLOCKED", v) } catch (_: Throwable) {}
     }
 
     private fun parse(o: JSONObject): RunResult {

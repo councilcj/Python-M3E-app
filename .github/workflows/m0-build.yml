@@ -61,10 +61,30 @@ jobs:
           print("::notice title=wheel modules::" + ", ".join(mods))
           PY
 
+      - name: Release signing key (optional, from repo secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+            {
+              echo "KEYSTORE_FILE=$RUNNER_TEMP/release.p12"
+              echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "KEY_ALIAS=$KEY_ALIAS"
+              echo "KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "::notice title=signing::using your private release key"
+          else
+            echo "::notice title=signing::no release secrets set; signing with the shared test key"
+          fi
+
       - name: Build debug APK
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
-          ./gradlew assembleDebug -PbuildPython="$(command -v python3.12)" --stacktrace 2>&1 | tee gradle-build.log
+          ./gradlew assembleDebug assembleRelease -PbuildPython="$(command -v python3.12)" --stacktrace 2>&1 | tee gradle-build.log
 
       - name: Publish prebuilt native libs (used by the cloud compiler's Android target)
         if: success() && github.ref == 'refs/heads/milestone-0-pygame-spike'
@@ -75,6 +95,24 @@ jobs:
           gh release create native-latest --prerelease --target "$GITHUB_SHA" \
             --title "Prebuilt native libs" --notes "SDL2 + add-ons and the pygame-ce Android wheel, built by CI." \
             app/wheelhouse/*.whl app/src/main/jniLibs/arm64-v8a/*.so
+
+      - name: Inspect the release APK
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          BT="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/34.0.0"
+          SIZE=$(stat -c%s "$APK")
+          DBGSIZE=$(stat -c%s app/build/outputs/apk/debug/app-debug.apk)
+          CERT=$("$BT/apksigner" verify --print-certs "$APK" 2>&1 | grep -E "Signer #1 certificate (DN|SHA-256)" | tr '\n' ' ')
+          DEBUGGABLE=$("$BT/aapt2" dump badging "$APK" | grep -c "application-debuggable" || true)
+          MAP=app/build/outputs/mapping/release/mapping.txt
+          KEEP=$(grep -E "^(org.libsdl.app.SDLActivity|org.libsdl.app.SDLSurface|com.councilcj.pygamespike.GameActivity|com.chaquo.python.Python) -> " "$MAP" | tr '\n' ' ')
+          RUNPY=$(grep -E "runPython" "$MAP" | head -3 | tr '\n' ' ')
+          echo "::notice title=release APK::release=$((SIZE/1024))KB debug=$((DBGSIZE/1024))KB debuggable=$DEBUGGABLE | $CERT | kept: $KEEP | $RUNPY"
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: m0-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
 
       - name: Surface errors as annotations
         if: failure()

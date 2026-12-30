@@ -16,11 +16,38 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 1
-        versionName = "0.3.0"
+        versionName = "0.3.1"
 
         // Chaquopy 17 + PEP 738 wheels are 64-bit only; Pixel 7 Pro is arm64.
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=none") } }
+    }
+
+    signingConfigs {
+        // Shared TEST key (public password): keeps the signature stable so builds update over each other.
+        create("shared") {
+            storeFile = file("keystore/shared-debug.p12"); storePassword = "android"
+            keyAlias = "androiddebugkey"; keyPassword = "android"; storeType = "pkcs12"
+        }
+        // Your private release key, supplied by CI secrets (KEYSTORE_BASE64 etc.). Never committed.
+        val ks = System.getenv("KEYSTORE_FILE")
+        if (ks != null && file(ks).exists()) {
+            create("releaseKey") {
+                storeFile = file(ks); storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS"); keyPassword = System.getenv("KEY_PASSWORD"); storeType = "pkcs12"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("releaseKey") ?: signingConfigs.getByName("shared")
+        }
+        debug { signingConfig = signingConfigs.getByName("shared") }
     }
 
     externalNativeBuild {
@@ -74,4 +101,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.savedstate:savedstate:1.2.1")
     implementation("androidx.core:core-ktx:1.13.1")
+    // Installs the baseline profiles that Compose and AndroidX ship inside their libraries (faster startup and scrolling).
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 }
