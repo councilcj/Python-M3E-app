@@ -43,6 +43,7 @@ data class UserState(
     val lastDay: Long = -1L,
     val haptics: Boolean = true,
     val sound: Boolean = true,
+    val perf: String = "auto", // auto | full | low
     val srs: Map<String, SrsCard> = emptyMap(),
     val ideCode: String = DEFAULT_IDE_CODE,
     val project: String = "",
@@ -66,6 +67,7 @@ class Prefs(private val ctx: Context) {
     private val kHaptics = booleanPreferencesKey("haptics")
     private val kIde = stringPreferencesKey("ide_code")
     private val kSound = booleanPreferencesKey("sound")
+    private val kPerf = stringPreferencesKey("perf")
     private val kSrs = stringPreferencesKey("srs")
     private val kProject = stringPreferencesKey("project")
     private val kBRepo = stringPreferencesKey("b_repo")
@@ -88,6 +90,7 @@ class Prefs(private val ctx: Context) {
             lastDay = p[kLastDay] ?: d.lastDay,
             haptics = p[kHaptics] ?: d.haptics,
             sound = p[kSound] ?: d.sound,
+            perf = p[kPerf] ?: d.perf,
             srs = parseSrs(p[kSrs]),
             ideCode = p[kIde] ?: d.ideCode,
             project = p[kProject] ?: d.project,
@@ -108,6 +111,7 @@ class Prefs(private val ctx: Context) {
     suspend fun setBuild(repo: String, name: String, tool: String, mode: String, targets: Set<String>) {
         ctx.store.edit { it[kBRepo] = repo; it[kBName] = name; it[kBTool] = tool; it[kBMode] = mode; it[kBTargets] = targets }
     }
+    suspend fun setPerf(v: String) { ctx.store.edit { it[kPerf] = v } }
     suspend fun setSound(v: Boolean) { ctx.store.edit { it[kSound] = v } }
     suspend fun saveIde(code: String) { ctx.store.edit { it[kIde] = code } }
     suspend fun finishOnboarding() { ctx.store.edit { it[kOnboarded] = true } }

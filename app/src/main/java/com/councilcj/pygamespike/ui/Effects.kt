@@ -7,7 +7,6 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -84,23 +83,24 @@ fun BouncyButton(
     val src = remember { MutableInteractionSource() }
     val fx = LocalFx.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val low = LocalLowEnd.current
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(
         if (pressed) 0.9f else 1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium), label = "press")
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(if (big) 32.dp else 20.dp))
+            .clip(if (low) rc(4) else RoundedCornerShape(if (big) 32.dp else 20.dp))
             .background(if (enabled) container else MaterialTheme.colorScheme.surfaceVariant)
             .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = { Haptics.tick(ctx, fx.haptics); onClick() })
-            .padding(horizontal = if (big) 28.dp else 18.dp, vertical = if (big) 20.dp else 11.dp),
+            .padding(horizontal = if (big) 28.dp else 18.dp, vertical = if (low) (if (big) 14.dp else 9.dp) else (if (big) 20.dp else 11.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text,
+            if (low) text.uppercase() else text,
             color = if (enabled) content else MaterialTheme.colorScheme.onSurfaceVariant,
-            style = if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.ExtraBold,
+            style = if (low) MaterialTheme.typography.labelLarge else if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+            fontWeight = if (low) FontWeight.Medium else FontWeight.ExtraBold,
         )
     }
 }
@@ -115,6 +115,7 @@ fun XpBar(progress: Float, modifier: Modifier = Modifier, color: Color = Materia
 }
 
 fun Modifier.shake(trigger: Int): Modifier = composed {
+    if (LocalLowEnd.current) return@composed this
     val off = remember { Animatable(0f) }
     LaunchedEffect(trigger) {
         if (trigger > 0) {
@@ -134,6 +135,7 @@ private class Particle(
 /** Full-size overlay: bump [trigger] to fire a burst. */
 @Composable
 fun Confetti(trigger: Int, modifier: Modifier = Modifier) {
+    if (LocalLowEnd.current) return
     val particles = remember { mutableStateListOf<Particle>() }
     var tick by remember { mutableIntStateOf(0) }
     var area by remember { mutableStateOf(IntSize.Zero) }

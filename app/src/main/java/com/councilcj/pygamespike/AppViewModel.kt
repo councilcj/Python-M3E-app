@@ -44,6 +44,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setProject(v: String) = viewModelScope.launch { prefs.setProject(v) }
     fun setBuild(repo: String, name: String, tool: String, mode: String, targets: Set<String>) =
         viewModelScope.launch { prefs.setBuild(repo, name, tool, mode, targets) }
+    fun setPerf(v: String) = viewModelScope.launch { prefs.setPerf(v) }
     fun setSound(v: Boolean) = viewModelScope.launch { prefs.setSound(v) }
     fun saveIde(code: String) = viewModelScope.launch { prefs.saveIde(code) }
     fun finishOnboarding() = viewModelScope.launch { prefs.finishOnboarding() }

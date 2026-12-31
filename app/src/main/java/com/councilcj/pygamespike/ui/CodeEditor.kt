@@ -97,7 +97,7 @@ fun CodeEditor(code: String, onCodeChange: (String) -> Unit, errorLine: Int?, mo
     }
 
     Column(modifier) {
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF0A0A10)).padding(16.dp)) {
+        Box(Modifier.fillMaxWidth().clip(rc(24)).background(Color(0xFF0A0A10)).padding(16.dp)) {
             BasicTextField(
                 value = tfv,
                 onValueChange = { nv -> val f = autoIndent(tfv, nv); tfv = f; onCodeChange(f.text) },
@@ -114,7 +114,7 @@ fun CodeEditor(code: String, onCodeChange: (String) -> Unit, errorLine: Int?, mo
                 Triple("tab", "    ", 0), Triple("_", "_", 0),
             ).forEach { (label, ins, back) ->
                 Box(
-                    Modifier.clip(RoundedCornerShape(14.dp)).background(cs.surfaceVariant)
+                    Modifier.clip(rc(14)).background(cs.surfaceVariant)
                         .clickable { insert(ins, back) }.padding(horizontal = 16.dp, vertical = 9.dp),
                 ) { Text(label, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant) }
             }

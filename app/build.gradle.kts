@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 1
-        versionName = "0.3.1"
+        versionName = "0.4.0"
 
         // Chaquopy 17 + PEP 738 wheels are 64-bit only; Pixel 7 Pro is arm64.
         ndk { abiFilters += "arm64-v8a" }
@@ -90,6 +90,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation-layout")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material") // Material 2, used in low-end mode
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.datastore:datastore-preferences:1.1.1")

@@ -183,7 +183,7 @@ fun BuilderScreen(vm: AppViewModel, onBack: () -> Unit) {
             log.forEach { Text("• $it") }
 
             run?.let { r ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().clip(rc(24)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Build status", style = MaterialTheme.typography.titleLarge)
                     r.jobs.forEach { j -> Text("${jobIcon(j.status, j.conclusion)}  ${j.name}") }
                     BouncyButton("Open on GitHub", { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url))) }, big = false,
@@ -191,7 +191,7 @@ fun BuilderScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
             arts.forEach { a ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.tertiaryContainer).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(rc(24)).background(MaterialTheme.colorScheme.tertiaryContainer).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(a.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
                         Text("${a.bytes / 1024} KB zip", color = MaterialTheme.colorScheme.onTertiaryContainer)

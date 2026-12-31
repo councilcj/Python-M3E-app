@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,18 +73,37 @@ fun HomeScreen(
     val s = vm.state.collectAsState().value ?: return
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val due = dueCount(s)
+    val low = LocalLowEnd.current
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                listOf("🗺️" to "Path", "🧠" to "Drill", "🛠️" to "Workshop", "⚙️" to "Me").forEachIndexed { i, (icon, label) ->
-                    NavigationBarItem(
-                        selected = tab == i, onClick = { tab = i }, label = { Text(label) },
-                        icon = {
-                            if (i == 1 && due > 0) BadgedBox(badge = { Badge { Text("$due") } }) { Text(icon, style = MaterialTheme.typography.titleLarge) }
-                            else Text(icon, style = MaterialTheme.typography.titleLarge)
-                        },
-                    )
+            val items = listOf("🗺️" to "Path", "🧠" to "Drill", "🛠️" to "Workshop", "⚙️" to "Me")
+            if (low) {
+                // Real Material Design 2 bottom navigation (flat, elevated surface).
+                androidx.compose.material.BottomNavigation(backgroundColor = Color(0xFF1E1E1E), contentColor = Color.White, elevation = 8.dp) {
+                    items.forEachIndexed { i, (icon, label) ->
+                        androidx.compose.material.BottomNavigationItem(
+                            selected = tab == i, onClick = { tab = i },
+                            icon = {
+                                if (i == 1 && due > 0) androidx.compose.material.BadgedBox(badge = { androidx.compose.material.Badge { Text("$due", fontSize = 10.sp) } }) { Text(icon) }
+                                else Text(icon)
+                            },
+                            label = { Text(label, fontSize = 12.sp, color = if (tab == i) MaterialTheme.colorScheme.primary else Color(0xB3FFFFFF)) },
+                            selectedContentColor = MaterialTheme.colorScheme.primary, unselectedContentColor = Color(0xB3FFFFFF),
+                        )
+                    }
+                }
+            } else {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    items.forEachIndexed { i, (icon, label) ->
+                        NavigationBarItem(
+                            selected = tab == i, onClick = { tab = i }, label = { Text(label) },
+                            icon = {
+                                if (i == 1 && due > 0) BadgedBox(badge = { Badge { Text("$due") } }) { Text(icon, style = MaterialTheme.typography.titleLarge) }
+                                else Text(icon, style = MaterialTheme.typography.titleLarge)
+                            },
+                        )
+                    }
                 }
             }
         },
@@ -107,7 +127,7 @@ private fun PathTab(s: UserState, onOpen: (String) -> Unit, onBoss: (Int) -> Uni
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Pop(idx++) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(24.dp)) {
+                Column(Modifier.fillMaxWidth().clip(rc(36)).background(MaterialTheme.colorScheme.primaryContainer).padding(24.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(rank.emoji, style = MaterialTheme.typography.displayLarge, modifier = Modifier.bob())
                         Column(Modifier.padding(start = 16.dp)) {
@@ -127,7 +147,7 @@ private fun PathTab(s: UserState, onOpen: (String) -> Unit, onBoss: (Int) -> Uni
         item {
             Pop(idx++) {
                 val up = Curriculum.nextUp(s.done)
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(22.dp)) {
+                Column(Modifier.fillMaxWidth().clip(rc(32)).background(MaterialTheme.colorScheme.surfaceVariant).padding(22.dp)) {
                     if (up != null) {
                         Text("UP NEXT · ~${(up.seconds + 30) / 60} min", color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
                         Text(up.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 6.dp))
@@ -157,7 +177,7 @@ private fun LessonCard(l: Lesson, s: UserState, onOpen: (String) -> Unit) {
     val done = l.id in s.done
     val open = Curriculum.unlocked(s.done, l.id)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+        Modifier.fillMaxWidth().clip(rc(26))
             .background(if (done) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(if (open) Modifier.clickable { onOpen(l.id) } else Modifier)
             .padding(20.dp),
@@ -176,7 +196,7 @@ private fun BossCard(level: Level, s: UserState, onBoss: (Int) -> Unit) {
     val won = "BOSS-${level.n}" in s.done
     val open = Curriculum.bossUnlocked(level, s.done)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+        Modifier.fillMaxWidth().clip(rc(26))
             .background(if (won) MaterialTheme.colorScheme.tertiaryContainer else if (open) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
             .then(if (open) Modifier.clickable { onBoss(level.n) } else Modifier)
             .padding(20.dp),
@@ -196,7 +216,7 @@ private fun DrillTab(s: UserState, due: Int, onDrill: (Boolean) -> Unit) {
         Text("Daily drill 🧠", style = MaterialTheme.typography.headlineLarge)
         Text("Quick questions on what you've learned, spaced out so it sticks for good. Two minutes a day beats two hours once.",
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().clip(rc(36)).background(MaterialTheme.colorScheme.primaryContainer).padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (due > 0) "$due" else "✨", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.bob(8f))
             Text(if (due > 0) "cards ready" else if (s.srs.isEmpty()) "Finish a lesson to unlock drills" else "All caught up!", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, textAlign = TextAlign.Center)
             Spacer(Modifier.height(18.dp))
@@ -210,6 +230,7 @@ private fun DrillTab(s: UserState, due: Int, onDrill: (Boolean) -> Unit) {
 
 @Composable
 private fun MeTab(vm: AppViewModel, s: UserState, onReset: () -> Unit) {
+    val ctxForDevice = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text("Settings ⚙️", style = MaterialTheme.typography.headlineLarge)
@@ -227,11 +248,27 @@ private fun MeTab(vm: AppViewModel, s: UserState, onReset: () -> Unit) {
                 Switch(s.useDynamic, { vm.setDynamic(it) })
             }
         }
+        val device = remember { com.councilcj.pygamespike.data.DeviceProfile.detect(ctxForDevice) }
+        Text("Performance", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("auto" to "Auto", "full" to "Standard", "low" to "Low-end").forEach { (id, label) ->
+                BouncyButton(label, { vm.setPerf(id) }, big = false,
+                    container = if (s.perf == id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    content = if (s.perf == id) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text(
+            "Low-end mode uses a flat Material 2 look and almost no animation. " +
+                "This phone: ${device.describe()}. " +
+                (if (device.lowEnd) "Detected as low-end" else "Detected as standard") +
+                (if (device.signs.isNotEmpty()) " (${device.signs.joinToString(", ")})." else "."),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+        )
         Text("Accent color", style = MaterialTheme.typography.titleLarge)
         SwatchRow(s.seedColor) { vm.setSeed(it) }
         BouncyButton(if (confirm) "Tap again to erase progress" else "Reset progress", {
             if (confirm) { vm.reset(); onReset() } else confirm = true
         }, container = MaterialTheme.colorScheme.errorContainer, content = MaterialTheme.colorScheme.onErrorContainer, big = false)
-        Text("PyDopamine 0.3.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("PyDopamine 0.4.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

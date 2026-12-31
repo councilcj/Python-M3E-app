@@ -1,6 +1,5 @@
 package com.councilcj.pygamespike.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -32,7 +31,7 @@ fun OutputPanel(result: RunResult?, running: Boolean, onFix: (FixAction) -> Unit
     val cs = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
         AnimatedVisibility(running || result != null, enter = fadeIn() + expandVertically(spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium))) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF05080A)).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().clip(rc(24)).background(Color(0xFF05080A)).padding(16.dp)) {
                 Text("▶ OUTPUT", color = cs.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Spacer(Modifier.height(6.dp))
                 val text = when {
@@ -47,7 +46,7 @@ fun OutputPanel(result: RunResult?, running: Boolean, onFix: (FixAction) -> Unit
         val err = result?.error
         AnimatedVisibility(err != null, enter = fadeIn() + scaleIn(spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium), initialScale = 0.8f)) {
             if (err != null) {
-                Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(cs.errorContainer).padding(18.dp)) {
+                Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(rc(24)).background(cs.errorContainer).padding(18.dp)) {
                     Text("Oops! 🙈", style = MaterialTheme.typography.titleLarge, color = cs.onErrorContainer)
                     Text(err.headline, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = cs.onErrorContainer, modifier = Modifier.padding(top = 4.dp))
                     Text(err.tip, style = MaterialTheme.typography.bodyLarge, color = cs.onErrorContainer, modifier = Modifier.padding(top = 4.dp))

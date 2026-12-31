@@ -24,12 +24,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /** User feedback preferences, provided once at the app root. */
 data class Fx(val haptics: Boolean, val sound: Boolean)
 
 val LocalFx = staticCompositionLocalOf { Fx(true, true) }
+
+/** True when the lightweight Material 2 style and almost no animation should be used. */
+val LocalLowEnd = staticCompositionLocalOf { false }
+
+/** Rounded corners: big and friendly normally, flat 4dp (Material 2 style) in low-end mode. */
+@Composable
+fun rc(n: Int): androidx.compose.ui.graphics.Shape =
+    if (LocalLowEnd.current) androidx.compose.foundation.shape.RoundedCornerShape(4.dp) else androidx.compose.foundation.shape.RoundedCornerShape(n.dp)
 
 fun Fx.success(ctx: Context) { Haptics.success(ctx, haptics); Sfx.success(sound) }
 fun Fx.error(ctx: Context) { Haptics.error(ctx, haptics); Sfx.error(sound) }
@@ -38,6 +47,7 @@ fun Fx.combo(ctx: Context, n: Int) { Haptics.tick(ctx, haptics); Sfx.combo(n, so
 
 /** Gentle idle bounce for mascots and emoji. */
 fun Modifier.bob(amp: Float = 10f): Modifier = composed {
+    if (LocalLowEnd.current) return@composed this
     val t = rememberInfiniteTransition(label = "bob")
     val y by t.animateFloat(0f, -amp, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "y")
     graphicsLayer { translationY = y * density }
@@ -45,6 +55,7 @@ fun Modifier.bob(amp: Float = 10f): Modifier = composed {
 
 /** Slow breathing pulse to draw the eye to the main button. */
 fun Modifier.pulse(amount: Float = 0.04f): Modifier = composed {
+    if (LocalLowEnd.current) return@composed this
     val t = rememberInfiniteTransition(label = "pulse")
     val s by t.animateFloat(1f, 1f + amount, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "s")
     graphicsLayer { scaleX = s; scaleY = s }
@@ -53,6 +64,7 @@ fun Modifier.pulse(amount: Float = 0.04f): Modifier = composed {
 /** Staggered spring entrance: items pop in one after another. */
 @Composable
 fun Pop(index: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (LocalLowEnd.current) { content(); return }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay((index.coerceAtMost(8)) * 55L); shown = true }
     AnimatedVisibility(

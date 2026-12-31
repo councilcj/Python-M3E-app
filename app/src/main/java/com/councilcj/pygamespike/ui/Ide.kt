@@ -62,12 +62,12 @@ fun IdeScreen(vm: AppViewModel, onBack: () -> Unit) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 files.forEach { f ->
                     Box(
-                        Modifier.clip(RoundedCornerShape(14.dp))
+                        Modifier.clip(rc(14))
                             .background(if (f == file) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { file = f }.padding(horizontal = 14.dp, vertical = 8.dp),
                     ) { Text(f) }
                 }
-                Box(Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { newFile = true }.padding(horizontal = 14.dp, vertical = 8.dp)) { Text("＋") }
+                Box(Modifier.clip(rc(14)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { newFile = true }.padding(horizontal = 14.dp, vertical = 8.dp)) { Text("＋") }
             }
             CodeEditor(code, { code = it }, result?.error?.line, minHeight = 260)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

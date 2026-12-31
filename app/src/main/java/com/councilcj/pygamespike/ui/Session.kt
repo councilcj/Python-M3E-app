@@ -1,13 +1,8 @@
 package com.councilcj.pygamespike.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -156,8 +151,9 @@ fun SessionScreen(
 @Composable
 private fun ComboChip(combo: Int) {
     val scale = remember { Animatable(1f) }
+    val low = LocalLowEnd.current
     LaunchedEffect(combo) {
-        if (combo >= 2) { scale.snapTo(1.6f); scale.animateTo(1f, spring(dampingRatio = 0.3f, stiffness = Spring.StiffnessMedium)) }
+        if (combo >= 2 && !low) { scale.snapTo(1.6f); scale.animateTo(1f, spring(dampingRatio = 0.3f, stiffness = Spring.StiffnessMedium)) }
     }
     AnimatedVisibility(combo >= 2, enter = scaleIn(spring(dampingRatio = 0.4f)) + fadeIn(), exit = scaleOut() + fadeOut()) {
         Box(
@@ -188,7 +184,7 @@ private fun Finished(title: String, d: Done, onExit: () -> Unit) {
 
 @Composable
 private fun Stat(icon: String, big: String, small: String) {
-    Column(Modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 22.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.clip(rc(24)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 22.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("$icon $big", style = MaterialTheme.typography.titleLarge)
         Text(small, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -226,7 +222,7 @@ private fun StepView(step: Step, vm: AppViewModel, gameName: String, onDone: (Bo
 
 @Composable
 private fun CodeBlock(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF0A0A10)).padding(16.dp)) {
+    Box(modifier.fillMaxWidth().clip(rc(22)).background(Color(0xFF0A0A10)).padding(16.dp)) {
         Text(text, fontFamily = FontFamily.Monospace, fontSize = 15.sp, lineHeight = 23.sp, color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.horizontalScroll(rememberScrollState()))
     }
@@ -258,7 +254,7 @@ private fun FlipStep(s: Flip, onDone: (Boolean) -> Unit) {
         Text("Tap the card 👇", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 18.dp))
         Box(
             Modifier.fillMaxWidth().height(220.dp).graphicsLayer { rotationY = rot; cameraDistance = 14f * density }
-                .clip(RoundedCornerShape(36.dp))
+                .clip(rc(36))
                 .background(if (rot < 90f) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer)
                 .clickable { flipped = !flipped },
             contentAlignment = Alignment.Center,
@@ -277,7 +273,7 @@ private fun FlipStep(s: Flip, onDone: (Boolean) -> Unit) {
 @Composable
 private fun OptionButton(text: String, color: Color, shake: Int, mono: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().shake(shake).clip(RoundedCornerShape(26.dp)).background(color)
+        Modifier.fillMaxWidth().shake(shake).clip(rc(26)).background(color)
             .clickable(enabled = enabled, onClick = onClick).padding(22.dp),
     ) { Text(text, style = MaterialTheme.typography.titleLarge, fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default) }
 }
@@ -360,7 +356,7 @@ private fun FillStep(s: Fill, onDone: (Boolean) -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(s.prompt, style = MaterialTheme.typography.headlineMedium)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF0A0A10)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().clip(rc(22)).background(Color(0xFF0A0A10)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             var slot = 0
             s.code.split("\n").forEach { line ->
                 val parts = line.split("___")
@@ -371,7 +367,7 @@ private fun FillStep(s: Fill, onDone: (Boolean) -> Unit) {
                             val mine = slot++
                             val b = placed[mine]
                             Box(
-                                Modifier.padding(horizontal = 3.dp).shake(shakeN).widthIn(min = 52.dp).clip(RoundedCornerShape(10.dp))
+                                Modifier.padding(horizontal = 3.dp).shake(shakeN).widthIn(min = 52.dp).clip(rc(10))
                                     .background(if (solved) MaterialTheme.colorScheme.tertiaryContainer else if (b != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
                                     .clickable(enabled = b != null && !solved) { placed = placed.toMutableList().also { it[mine] = null } }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -386,7 +382,7 @@ private fun FillStep(s: Fill, onDone: (Boolean) -> Unit) {
             bank.forEachIndexed { i, chip ->
                 val used = i in placed
                 Box(
-                    Modifier.clip(RoundedCornerShape(16.dp))
+                    Modifier.clip(rc(16))
                         .background(if (used) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.secondaryContainer)
                         .clickable(enabled = !used && !solved) {
                             val at = placed.indexOfFirst { it == null }
@@ -426,7 +422,7 @@ private fun OrderStep(s: Order, onDone: (Boolean) -> Unit) {
         Text(s.prompt, style = MaterialTheme.typography.headlineMedium)
         Text("Tap the lines in the right order.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(
-            Modifier.fillMaxWidth().shake(shakeN).clip(RoundedCornerShape(22.dp))
+            Modifier.fillMaxWidth().shake(shakeN).clip(rc(22))
                 .background(if (solved) MaterialTheme.colorScheme.tertiaryContainer else Color(0xFF0A0A10)).padding(14.dp).height((26 * s.lines.size + 28).dp),
         ) {
             chosen.forEach { i ->
@@ -437,7 +433,7 @@ private fun OrderStep(s: Order, onDone: (Boolean) -> Unit) {
         }
         order.filter { it !in chosen }.forEach { i ->
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                Modifier.fillMaxWidth().clip(rc(18)).background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable(enabled = !solved) {
                         val nc = chosen + i
                         chosen = nc
@@ -467,7 +463,7 @@ private fun BugStep(s: Bug, onDone: (Boolean) -> Unit) {
                     else -> Color(0xFF0A0A10)
                 }, spring(stiffness = Spring.StiffnessMedium), label = "b$i")
             Row(
-                Modifier.fillMaxWidth().shake(if (i == lastWrong) shakeN else 0).clip(RoundedCornerShape(16.dp)).background(bg)
+                Modifier.fillMaxWidth().shake(if (i == lastWrong) shakeN else 0).clip(rc(16)).background(bg)
                     .clickable(enabled = !solved) {
                         if (i == s.bad) { solved = true; fx.success(ctx) } else { mistakes++; lastWrong = i; shakeN++; fx.error(ctx) }
                     }.padding(horizontal = 14.dp, vertical = 14.dp),

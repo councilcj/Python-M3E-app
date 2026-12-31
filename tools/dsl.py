@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import tempfile
 import textwrap
 import zlib
 
@@ -24,7 +25,7 @@ def quiz(q, opts, ans, why):
 
 
 def code(prompt, starter, solution=None, expect=None, exact=None, forbid=None, hint="Peek at the example above, then change one thing.",
-         inputs=None, game=False):
+         inputs=None, game=False, files=None):
     d = {"t": "code", "prompt": prompt, "starter": starter, "hint": hint, "game": game}
     if solution is not None:
         d["solution"] = solution
@@ -34,26 +35,36 @@ def code(prompt, starter, solution=None, expect=None, exact=None, forbid=None, h
         d["exact"] = exact
     if forbid is not None:
         d["forbid"] = forbid
+    if files:
+        d["files"] = files
     if inputs:
         d["inputs"] = inputs
     return d
 
 
-def run(src, timeout=3.0):
-    r = json.loads(runner.run_code(src, "[]", timeout))
-    return r
+def run(src, timeout=3.0, files=None):
+    """Runs code in a fresh temp folder (like the app's lesson sandbox), with optional extra files."""
+    d = tempfile.mkdtemp(prefix="lesson_")
+    for name, text in (files or {}).items():
+        os.makedirs(os.path.dirname(os.path.join(d, name)) or d, exist_ok=True)
+        with open(os.path.join(d, name), "w") as f:
+            f.write(text)
+    return json.loads(runner.run_code(src, "[]", timeout, d))
 
 
-def P(src, wrong, why=""):
+def P(src, wrong, why="", files=None):
     """Predict-the-output: correct option is the REAL output; position is deterministic."""
-    r = run(src)
+    r = run(src, files=files)
     assert r["ok"], f"predict code failed: {src!r} {r['error']}"
     good = r["stdout"].strip()
     assert good not in wrong, f"wrong option equals answer for {src!r}"
     opts = list(wrong)
     pos = zlib.crc32(src.encode()) % (len(opts) + 1)
     opts.insert(pos, good)
-    return {"t": "predict", "code": src, "opts": opts, "ans": pos, "why": why or "Run it and see: that's what Python prints."}
+    d = {"t": "predict", "code": src, "opts": opts, "ans": pos, "why": why or "Run it and see: that's what Python prints."}
+    if files:
+        d["files"] = files
+    return d
 
 
 def fill(prompt, src, blanks, extra=()):

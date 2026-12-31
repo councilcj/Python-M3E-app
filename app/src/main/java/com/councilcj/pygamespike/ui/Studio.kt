@@ -168,7 +168,7 @@ private fun AssetsTab(vm: AppViewModel, project: String, tick: Int, onChanged: (
         if (assets.isEmpty()) Text("No assets yet. Import files, or make some in Sounds and Sprites.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             assets.forEach { f ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { selected = f }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(rc(20)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { selected = f }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(when (f.extension.lowercase()) { "png", "jpg", "jpeg", "bmp" -> "🖼️"; "wav", "ogg", "mp3" -> "🔊"; else -> "📄" }, style = MaterialTheme.typography.headlineMedium)
                     Column(Modifier.padding(start = 14.dp)) {
                         Text(f.name, style = MaterialTheme.typography.titleMedium)
@@ -194,7 +194,7 @@ private fun AssetsTab(vm: AppViewModel, project: String, tick: Int, onChanged: (
                         }
                     }
                     if (isSnd) BouncyButton("Play ▶", { try { MediaPlayer().apply { setDataSource(f.absolutePath); prepare(); start(); setOnCompletionListener { release() } } } catch (_: Throwable) {} }, big = false)
-                    Text(snippet(f), fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF0A0A10)).padding(12.dp))
+                    Text(snippet(f), fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clip(rc(12)).background(Color(0xFF0A0A10)).padding(12.dp))
                     if (isImg || isSnd) BouncyButton("Test in a game 🎮", {
                         val script = File(vm.projects.dir(project), "_preview.py").apply { writeText(previewScript(f)) }
                         vm.launchFile(ctx, script)
@@ -314,7 +314,7 @@ private fun SpritesTab(vm: AppViewModel, project: String, tick: Int, onChanged: 
             BouncyButton("🗑", { push(); pixels = IntArray(g * g) }, big = false, container = MaterialTheme.colorScheme.errorContainer, content = MaterialTheme.colorScheme.onErrorContainer)
         }
         Canvas(
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(rc(16))
                 .pointerInput(g, tool, color) {
                     awaitEachGesture {
                         val down = awaitFirstDown()

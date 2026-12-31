@@ -60,7 +60,7 @@ private fun UnlockGate(vm: AppViewModel) {
     val progress = remember { Animatable(0f) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.errorContainer).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().clip(rc(28)).background(MaterialTheme.colorScheme.errorContainer).padding(20.dp)) {
             Text("⚠️ Root can break your device", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onErrorContainer)
             Text("These tools run commands with full system access. A wrong command can erase data or stop your phone from booting. Dangerous commands are blocked, but nothing here is a safety net for everything.",
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(top = 8.dp))
@@ -71,7 +71,7 @@ private fun UnlockGate(vm: AppViewModel) {
         }
         OutlinedTextField(word, { word = it }, label = { Text("Type ROOT to continue") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            Modifier.fillMaxWidth().clip(rc(30)).background(MaterialTheme.colorScheme.surfaceVariant)
                 .pointerInput(ready) {
                     detectTapGestures(onPress = {
                         if (ready) {
@@ -153,7 +153,7 @@ private fun RootTerminal(modifier: Modifier) {
 
 @Composable
 private fun ToolCard(title: String, body: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(rc(26)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         content()
@@ -207,7 +207,7 @@ private fun RootTools(vm: AppViewModel, modifier: Modifier) {
         }
         if (out.isNotBlank()) {
             Text(out.trim(), fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Color(0xFF7CFFB2),
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF05080A)).padding(14.dp))
+                modifier = Modifier.fillMaxWidth().clip(rc(20)).background(Color(0xFF05080A)).padding(14.dp))
         }
     }
 }
@@ -219,7 +219,7 @@ private fun RootLibrary(modifier: Modifier) {
         Text(
             "import rootlib\n\nrootlib.sh(\"id\")             # run a command, get text back\nrootlib.run(\"ls /data\")      # (returncode, stdout, stderr)\nrootlib.getprop(\"ro.product.model\")\nrootlib.read(\"/proc/version\")\nrootlib.battery()\nrootlib.ip()                  # Wi-Fi address\nrootlib.adb_wifi(True)        # enable adb over Wi-Fi\n\n# Wiping, formatting and flashing are blocked.\n# It stays locked until you unlock Root Mode.",
             fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF0A0A10)).padding(16.dp),
+            modifier = Modifier.fillMaxWidth().clip(rc(20)).background(Color(0xFF0A0A10)).padding(16.dp),
         )
         Text("Use these from the Code lab. Scripts that use rootlib only work while Root Mode is unlocked.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

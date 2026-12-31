@@ -6,6 +6,7 @@ import time
 import traceback
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+sys.dont_write_bytecode = True  # edited user modules must be re-read, not served from stale .pyc
 
 
 def demo():
@@ -26,6 +27,10 @@ def run(path=""):
     try:
         if path:
             folder = os.path.dirname(path)
+            for name, mod in list(sys.modules.items()):
+                f = getattr(mod, "__file__", None)
+                if f and f.startswith(folder):
+                    del sys.modules[name]
             os.chdir(folder)
             sys.path.insert(0, folder)
             runpy.run_path(path, run_name="__main__")

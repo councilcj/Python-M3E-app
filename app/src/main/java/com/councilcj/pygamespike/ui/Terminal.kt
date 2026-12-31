@@ -52,7 +52,7 @@ fun ConsoleView(
         onSend(t)
     }
 
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color(0xFF05080A)).padding(14.dp)) {
+    Column(modifier.fillMaxWidth().clip(rc(26)).background(Color(0xFF05080A)).padding(14.dp)) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             items(lines) { l ->
                 Text(
@@ -64,7 +64,7 @@ fun ConsoleView(
         }
         Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             chips.forEach { c ->
-                Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF14202A)).clickable { input += c }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Box(Modifier.clip(rc(12)).background(Color(0xFF14202A)).clickable { input += c }.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     Text(c.trim(), fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = accent)
                 }
             }

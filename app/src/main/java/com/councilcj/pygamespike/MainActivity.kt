@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -38,11 +40,13 @@ import com.councilcj.pygamespike.ui.Fx
 import com.councilcj.pygamespike.ui.HomeScreen
 import com.councilcj.pygamespike.ui.LessonScreen
 import com.councilcj.pygamespike.ui.LocalFx
+import com.councilcj.pygamespike.ui.LocalLowEnd
 import com.councilcj.pygamespike.ui.OnboardingScreen
 import com.councilcj.pygamespike.ui.PyTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
+    private val device by lazy { com.councilcj.pygamespike.data.DeviceProfile.detect(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,10 +54,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val st by vm.state.collectAsState()
             val s = st
-            PyTheme(seed = Color(s?.seedColor ?: 0xFFFF4081.toInt()), useDynamic = s?.useDynamic ?: false) {
+            val low = when (s?.perf) { "low" -> true; "full" -> false; else -> device.lowEnd }
+            PyTheme(seed = Color(s?.seedColor ?: 0xFFFF4081.toInt()), useDynamic = s?.useDynamic ?: false, lowEnd = low) {
                 // Surface provides the content colour: without it plain Text is black on our dark background.
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-                    CompositionLocalProvider(LocalFx provides Fx(s?.haptics ?: true, s?.sound ?: true)) {
+                    CompositionLocalProvider(LocalFx provides Fx(s?.haptics ?: true, s?.sound ?: true), LocalLowEnd provides low) {
                         if (s == null) {
                             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
                                 Text("🐍", style = MaterialTheme.typography.displayLarge)
@@ -63,10 +68,10 @@ class MainActivity : ComponentActivity() {
                             val start = remember { if (s.onboarded) "home" else "onboarding" }
                             NavHost(
                                 navController = nav, startDestination = start,
-                                enterTransition = { fadeIn(spring(stiffness = Spring.StiffnessMedium)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.92f) },
-                                exitTransition = { fadeOut(spring(stiffness = Spring.StiffnessMedium)) },
-                                popEnterTransition = { fadeIn(spring(stiffness = Spring.StiffnessMedium)) },
-                                popExitTransition = { fadeOut(spring(stiffness = Spring.StiffnessMedium)) + scaleOut(targetScale = 0.92f) },
+                                enterTransition = { if (low) EnterTransition.None else fadeIn(spring(stiffness = Spring.StiffnessMedium)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.92f) },
+                                exitTransition = { if (low) ExitTransition.None else fadeOut(spring(stiffness = Spring.StiffnessMedium)) },
+                                popEnterTransition = { if (low) EnterTransition.None else fadeIn(spring(stiffness = Spring.StiffnessMedium)) },
+                                popExitTransition = { if (low) ExitTransition.None else fadeOut(spring(stiffness = Spring.StiffnessMedium)) + scaleOut(targetScale = 0.92f) },
                             ) {
                                 composable("onboarding") {
                                     OnboardingScreen(vm) { nav.navigate("home") { popUpTo("onboarding") { inclusive = true } } }

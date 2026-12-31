@@ -37,7 +37,7 @@ fun WorkshopTab(onOpen: (String) -> Unit) {
                 Pop(i) {
                     val root = t.route == "root"
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
+                        Modifier.fillMaxWidth().clip(rc(30))
                             .background(if (root) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
                             .clickable { onOpen(t.route) }.padding(22.dp),
                         verticalAlignment = Alignment.CenterVertically,

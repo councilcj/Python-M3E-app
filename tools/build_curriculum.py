@@ -5,6 +5,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 import types
 
 os.environ.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", PYGAME_HIDE_SUPPORT_PROMPT="1")
@@ -25,7 +26,14 @@ def is_game(src):
     return "pygame.display" in src or "pygame.mouse" in src
 
 
-def run_game(src, frames, pinned=None):
+def run_game(src, frames, pinned=None, files=None):
+    work = tempfile.mkdtemp(prefix="game_")
+    for name, text in (files or {}).items():
+        os.makedirs(os.path.dirname(os.path.join(work, name)) or work, exist_ok=True)
+        open(os.path.join(work, name), "w").write(text)
+    old_cwd = os.getcwd()
+    os.chdir(work)
+    sys.path.insert(0, work)
     orig = (pygame.display.set_mode, pygame.display.flip, pygame.mouse.get_pos, pygame.time.Clock)
     st = {"n": 0}
 
@@ -37,6 +45,16 @@ def run_game(src, frames, pinned=None):
         st["n"] += 1
         if st["n"] % 70 == 10:
             pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(130, 230), button=1))
+        if st["n"] % 70 == 12:
+            pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(130, 230), button=1))
+        if st["n"] % 70 == 20:
+            pygame.event.post(pygame.event.Event(pygame.FINGERDOWN, touch_id=0, finger_id=1, x=0.3, y=0.5, dx=0.0, dy=0.0, pressure=1.0))
+        if st["n"] % 70 == 24:
+            pygame.event.post(pygame.event.Event(pygame.FINGERUP, touch_id=0, finger_id=1, x=0.3, y=0.5, dx=0.0, dy=0.0, pressure=0.0))
+        if st["n"] % 70 == 30:
+            pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, mod=0, unicode=" ", scancode=44))
+        if st["n"] % 70 == 33:
+            pygame.event.post(pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE, mod=0, scancode=44))
         if st["n"] >= frames:
             pygame.event.post(pygame.event.Event(pygame.QUIT))
 
@@ -55,15 +73,22 @@ def run_game(src, frames, pinned=None):
         return f"{type(e).__name__}: {e}"
     finally:
         pygame.display.set_mode, pygame.display.flip, pygame.mouse.get_pos, pygame.time.Clock = orig
+        os.chdir(old_cwd)
+        if work in sys.path:
+            sys.path.remove(work)
+        for n, m in list(sys.modules.items()):
+            f = getattr(m, "__file__", None)
+            if f and f.startswith(work):
+                del sys.modules[n]
         try:
             pygame.quit()
         except Exception:
             pass
 
 
-def check_game(where, src):
+def check_game(where, src, files=None):
     for label, frames, pin in (("moving", 240, None), ("pinned", 420, (130, 230))):
-        e = run_game(src, frames, pin)
+        e = run_game(src, frames, pin, files)
         if e:
             bad(where, f"game crashed ({label}): {e}")
             return
@@ -83,21 +108,21 @@ def validate_step(where, s, drill):
     t = s["t"]
     if t == "code":
         if s["game"]:
-            check_game(where + " starter", s["starter"])
+            check_game(where + " starter", s["starter"], s.get("files"))
             return
         if "solution" not in s:
             bad(where, "code step has no solution")
             return
-        sol = run(s["solution"])
+        sol = run(s["solution"], files=s.get("files"))
         if not sol["ok"] or not passes(s, sol):
             bad(where, f"solution fails: {sol['error'] and sol['error']['headline']} out={sol['stdout']!r}")
-        st = run(s["starter"])
+        st = run(s["starter"], files=s.get("files"))
         if ("expect" in s or "exact" in s or "forbid" in s) and st["ok"] and passes(s, st):
             bad(where, "starter already passes")
     elif t == "predict":
         if len(set(s["opts"])) != len(s["opts"]):
             bad(where, "duplicate options")
-        if run(s["code"])["stdout"].strip() != s["opts"][s["ans"]]:
+        if run(s["code"], files=s.get("files"))["stdout"].strip() != s["opts"][s["ans"]]:
             bad(where, "predict answer mismatch")
     elif t == "quiz":
         if not (0 <= s["ans"] < len(s["opts"])):

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +51,43 @@ fun seedScheme(seed: Color): ColorScheme {
     )
 }
 
+/** Material Design 2 dark baseline: flat surfaces lightened by elevation, teal secondary, small type. */
+fun m2Scheme(seed: Color): ColorScheme {
+    val h = hueOf(seed)
+    val primary = hsv(h, 0.45f, 1f)
+    val teal = Color(0xFF03DAC6)
+    return darkColorScheme(
+        primary = primary, onPrimary = Color.Black,
+        primaryContainer = hsv(h, 0.6f, 0.4f), onPrimaryContainer = Color.White,
+        secondary = teal, onSecondary = Color.Black,
+        secondaryContainer = Color(0xFF018786), onSecondaryContainer = Color.White,
+        tertiary = teal, onTertiary = Color.Black,
+        tertiaryContainer = Color(0xFF00695C), onTertiaryContainer = Color.White,
+        background = Color(0xFF121212), onBackground = Color.White,
+        surface = Color(0xFF121212), onSurface = Color.White,
+        surfaceVariant = Color(0xFF1E1E1E), onSurfaceVariant = Color(0xB3FFFFFF),
+        surfaceContainer = Color(0xFF1E1E1E), surfaceContainerHigh = Color(0xFF232323), surfaceContainerHighest = Color(0xFF282828),
+        error = Color(0xFFCF6679), errorContainer = Color(0xFF5C1F2B), onErrorContainer = Color.White,
+        outline = Color(0x61FFFFFF),
+    )
+}
+
+private val M2Type = Typography(
+    displayLarge = TextStyle(fontSize = 44.sp, lineHeight = 52.sp, fontWeight = FontWeight.Bold),
+    headlineLarge = TextStyle(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold),
+    headlineMedium = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium),
+    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
+    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.25.sp),
+)
+
+private val M2Shapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp), small = RoundedCornerShape(4.dp), medium = RoundedCornerShape(4.dp),
+    large = RoundedCornerShape(4.dp), extraLarge = RoundedCornerShape(4.dp),
+)
+
 private val BigType = Typography().let { t ->
     t.copy(
         displayLarge = t.displayLarge.copy(fontWeight = FontWeight.Black),
@@ -66,8 +104,12 @@ private val BigShapes = Shapes(
 )
 
 @Composable
-fun PyTheme(seed: Color, useDynamic: Boolean, content: @Composable () -> Unit) {
+fun PyTheme(seed: Color, useDynamic: Boolean, lowEnd: Boolean = false, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
+    if (lowEnd) {
+        MaterialTheme(colorScheme = m2Scheme(seed), typography = M2Type, shapes = M2Shapes, content = content)
+        return
+    }
     val scheme = if (useDynamic && Build.VERSION.SDK_INT >= 31) {
         dynamicDarkColorScheme(ctx).let { it.copy(primary = boost(it.primary), secondary = boost(it.secondary), tertiary = boost(it.tertiary)) }
     } else seedScheme(seed)
