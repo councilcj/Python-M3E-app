@@ -11,7 +11,7 @@ import types
 os.environ.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", PYGAME_HIDE_SUPPORT_PROMPT="1")
 sys.path.insert(0, os.path.dirname(__file__))
 from dsl import run  # noqa: E402
-from content import part1, part2, part3, part4  # noqa: E402
+from content import part1, part2, part3, part4, part5, part6, part7  # noqa: E402
 import pygame  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "assets", "curriculum.json")
@@ -19,7 +19,7 @@ errors = []
 
 
 def bad(where, msg):
-    errors.append(f"{where}: {msg}")
+    errors.append(f"{where}: {str(msg)[:300]}")
 
 
 def is_game(src):
@@ -34,7 +34,7 @@ def run_game(src, frames, pinned=None, files=None):
     old_cwd = os.getcwd()
     os.chdir(work)
     sys.path.insert(0, work)
-    orig = (pygame.display.set_mode, pygame.display.flip, pygame.mouse.get_pos, pygame.time.Clock)
+    orig = (pygame.display.set_mode, pygame.display.flip, pygame.mouse.get_pos, pygame.time.Clock, pygame.time.get_ticks)
     st = {"n": 0}
 
     def set_mode(*a, **k):
@@ -46,7 +46,11 @@ def run_game(src, frames, pinned=None, files=None):
         if st["n"] % 70 == 10:
             pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(130, 230), button=1))
         if st["n"] % 70 == 12:
-            pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(130, 230), button=1))
+            pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(260, 230), button=1))
+        if st["n"] % 70 == 40:
+            pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(400, 255), button=1))
+        if st["n"] % 70 == 42:
+            pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(400, 255), button=1))
         if st["n"] % 70 == 20:
             pygame.event.post(pygame.event.Event(pygame.FINGERDOWN, touch_id=0, finger_id=1, x=0.3, y=0.5, dx=0.0, dy=0.0, pressure=1.0))
         if st["n"] % 70 == 24:
@@ -65,14 +69,15 @@ def run_game(src, frames, pinned=None, files=None):
         return (400 + int(300 * math.sin(n / 9)), 240 + int(150 * math.cos(n / 6)))
 
     pygame.display.set_mode, pygame.display.flip, pygame.mouse.get_pos = set_mode, flip, get_pos
-    pygame.time.Clock = lambda: types.SimpleNamespace(tick=lambda fps=0: 0)
+    pygame.time.Clock = lambda: types.SimpleNamespace(tick=lambda fps=0: 16, get_time=lambda: 16, get_fps=lambda: 60.0)
+    pygame.time.get_ticks = lambda: st["n"] * 16
     try:
         exec(compile(src, "<game>", "exec"), {"__name__": "__main__"})
         return None
     except BaseException as e:  # noqa: BLE001
         return f"{type(e).__name__}: {e}"
     finally:
-        pygame.display.set_mode, pygame.display.flip, pygame.mouse.get_pos, pygame.time.Clock = orig
+        pygame.display.set_mode, pygame.display.flip, pygame.mouse.get_pos, pygame.time.Clock, pygame.time.get_ticks = orig
         os.chdir(old_cwd)
         if work in sys.path:
             sys.path.remove(work)
@@ -113,10 +118,10 @@ def validate_step(where, s, drill):
         if "solution" not in s:
             bad(where, "code step has no solution")
             return
-        sol = run(s["solution"], files=s.get("files"))
+        sol = run(s["solution"], files=s.get("files"), inputs=s.get("inputs"))
         if not sol["ok"] or not passes(s, sol):
             bad(where, f"solution fails: {sol['error'] and sol['error']['headline']} out={sol['stdout']!r}")
-        st = run(s["starter"], files=s.get("files"))
+        st = run(s["starter"], files=s.get("files"), inputs=s.get("inputs"))
         if ("expect" in s or "exact" in s or "forbid" in s) and st["ok"] and passes(s, st):
             bad(where, "starter already passes")
     elif t == "predict":
@@ -137,7 +142,7 @@ def validate_step(where, s, drill):
             bad(where, f"filled code has syntax error: {e}")
             return
         if not is_game(src) and not ("pygame." in src and "import pygame" not in src):
-            r = run(src)
+            r = run(src, files=s.get("files"))
             if not r["ok"]:
                 bad(where, f"filled code fails: {r['error']['headline']}")
         elif "set_mode" not in src and "pygame.display" not in src:
@@ -168,7 +173,7 @@ def validate_step(where, s, drill):
         bad(where, f"{t} is not allowed as a drill")
 
 
-levels = part1.LEVELS + part2.LEVELS + part3.LEVELS + part4.LEVELS
+levels = part1.LEVELS + part2.LEVELS + part3.LEVELS + part4.LEVELS + part5.LEVELS + part6.LEVELS + part7.LEVELS
 ids, total_xp, nsteps, ndrills = set(), 0, 0, 0
 for lv in levels:
     pool = 0

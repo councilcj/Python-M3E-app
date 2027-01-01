@@ -2,6 +2,7 @@ package com.councilcj.pygamespike.ui
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.material.BottomNavigationItem
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,7 +83,7 @@ fun HomeScreen(
                 // Real Material Design 2 bottom navigation (flat, elevated surface).
                 androidx.compose.material.BottomNavigation(backgroundColor = Color(0xFF1E1E1E), contentColor = Color.White, elevation = 8.dp) {
                     items.forEachIndexed { i, (icon, label) ->
-                        androidx.compose.material.BottomNavigationItem(
+                        BottomNavigationItem(
                             selected = tab == i, onClick = { tab = i },
                             icon = {
                                 if (i == 1 && due > 0) androidx.compose.material.BadgedBox(badge = { androidx.compose.material.Badge { Text("$due", fontSize = 10.sp) } }) { Text(icon) }
@@ -160,6 +161,10 @@ private fun PathTab(s: UserState, onOpen: (String) -> Unit, onBoss: (Int) -> Uni
             }
         }
         Curriculum.levels.forEach { level ->
+            if (level.n == 1 || level.n == 17) item(key = "part${level.n}") {
+                Text(if (level.n == 1) "PART 1 · FOUNDATIONS" else "PART 2 · REAL GAMES", style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(top = 18.dp))
+            }
             item(key = "h${level.n}") {
                 Column(Modifier.padding(top = 10.dp)) {
                     Text("LEVEL ${level.n} · ${level.name}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)

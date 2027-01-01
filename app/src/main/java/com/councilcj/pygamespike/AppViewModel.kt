@@ -87,9 +87,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ctx.startActivity(Intent(ctx, GameActivity::class.java).putExtra(GameActivity.EXTRA_SCRIPT, file.absolutePath))
     }
 
+    /** A fresh, private folder for one lesson run (console lessons can safely read and write files here). */
+    fun sandbox(key: String, files: Map<String, String>): File {
+        val d = File(getApplication<Application>().filesDir, "sandbox/${key.hashCode()}")
+        d.deleteRecursively(); d.mkdirs()
+        files.forEach { (n, t) -> File(d, n).apply { parentFile?.mkdirs() }.writeText(t) }
+        return d
+    }
+
     /** Writes the script to app storage and starts the SDL-powered GameActivity. */
-    fun launchGame(ctx: Context, name: String, code: String) {
+    fun launchGame(ctx: Context, name: String, code: String, files: Map<String, String> = emptyMap()) {
         val dir = File(ctx.filesDir, "projects/$name").apply { mkdirs() }
+        files.forEach { (n, t) -> File(dir, n).apply { parentFile?.mkdirs() }.writeText(t) }
         val file = File(dir, "main.py").apply { writeText(code) }
         ctx.startActivity(Intent(ctx, GameActivity::class.java).putExtra(GameActivity.EXTRA_SCRIPT, file.absolutePath))
     }

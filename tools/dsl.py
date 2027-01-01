@@ -42,14 +42,14 @@ def code(prompt, starter, solution=None, expect=None, exact=None, forbid=None, h
     return d
 
 
-def run(src, timeout=3.0, files=None):
+def run(src, timeout=3.0, files=None, inputs=None):
     """Runs code in a fresh temp folder (like the app's lesson sandbox), with optional extra files."""
     d = tempfile.mkdtemp(prefix="lesson_")
     for name, text in (files or {}).items():
         os.makedirs(os.path.dirname(os.path.join(d, name)) or d, exist_ok=True)
         with open(os.path.join(d, name), "w") as f:
             f.write(text)
-    return json.loads(runner.run_code(src, "[]", timeout, d))
+    return json.loads(runner.run_code(src, json.dumps(inputs or []), timeout, d))
 
 
 def P(src, wrong, why="", files=None):
@@ -67,9 +67,12 @@ def P(src, wrong, why="", files=None):
     return d
 
 
-def fill(prompt, src, blanks, extra=()):
+def fill(prompt, src, blanks, extra=(), files=None):
     assert src.count("___") == len(blanks), f"blank count mismatch: {src!r}"
-    return {"t": "fill", "prompt": prompt, "code": src, "blanks": list(blanks), "extra": list(extra)}
+    d = {"t": "fill", "prompt": prompt, "code": src, "blanks": list(blanks), "extra": list(extra)}
+    if files:
+        d["files"] = files
+    return d
 
 
 def order(prompt, lines):

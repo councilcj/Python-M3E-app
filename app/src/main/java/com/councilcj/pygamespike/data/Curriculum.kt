@@ -10,12 +10,12 @@ data class Rank(val name: String, val minXp: Int, val color: Color, val emoji: S
 object Ranks {
     val all = listOf(
         Rank("Initiate", 0, Color(0xFF9AA0A6), "🌱"),
-        Rank("Bronze", 100, Color(0xFFCD7F32), "🥉"),
-        Rank("Silver", 350, Color(0xFFC0C7D1), "🥈"),
-        Rank("Gold", 800, Color(0xFFFFC83D), "🥇"),
-        Rank("Platinum", 1400, Color(0xFF5CE1E6), "💠"),
-        Rank("Diamond", 2200, Color(0xFF7AB8FF), "💎"),
-        Rank("Mythic", 3200, Color(0xFFFF4DFF), "🔮"),
+        Rank("Bronze", 150, Color(0xFFCD7F32), "🥉"),
+        Rank("Silver", 600, Color(0xFFC0C7D1), "🥈"),
+        Rank("Gold", 1500, Color(0xFFFFC83D), "🥇"),
+        Rank("Platinum", 3000, Color(0xFF5CE1E6), "💠"),
+        Rank("Diamond", 5200, Color(0xFF7AB8FF), "💎"),
+        Rank("Mythic", 8000, Color(0xFFFF4DFF), "🔮"),
     )
 
     fun of(xp: Int): Rank = all.last { xp >= it.minXp }
@@ -41,8 +41,9 @@ data class CodeStep(
     val inputs: List<String> = emptyList(),
     val game: Boolean = false,
     val solution: String? = null,
+    val files: Map<String, String> = emptyMap(),
 ) : Step
-data class Predict(val code: String, val options: List<String>, val answer: Int, val why: String) : Step
+data class Predict(val code: String, val options: List<String>, val answer: Int, val why: String, val files: Map<String, String> = emptyMap()) : Step
 data class Fill(val prompt: String, val code: String, val blanks: List<String>, val extra: List<String>) : Step
 data class Order(val prompt: String, val lines: List<String>) : Step
 data class Bug(val prompt: String, val lines: List<String>, val bad: Int, val why: String) : Step
@@ -83,15 +84,18 @@ object Curriculum {
     private fun JSONArray.objs(): List<JSONObject> = List(length()) { getJSONObject(it) }
     private fun JSONObject.optStr(k: String): String? = optString(k, "").takeIf { it.isNotEmpty() }
 
+    private fun extraFiles(o: JSONObject): Map<String, String> =
+        o.optJSONObject("files")?.let { f -> f.keys().asSequence().associateWith { f.getString(it) } } ?: emptyMap()
+
     private fun step(o: JSONObject): Step = when (val t = o.getString("t")) {
         "info" -> Info(o.getString("title"), o.getString("body"), o.optString("emoji", "✨"))
         "flip" -> Flip(o.getString("front"), o.getString("back"))
         "quiz" -> Quiz(o.getString("q"), o.getJSONArray("opts").strings(), o.getInt("ans"), o.getString("why"))
         "code" -> CodeStep(
             o.getString("prompt"), o.getString("starter"), o.optStr("expect"), o.optStr("exact"), o.optStr("forbid"),
-            o.optString("hint", ""), o.optJSONArray("inputs")?.strings() ?: emptyList(), o.optBoolean("game"), o.optStr("solution"),
+            o.optString("hint", ""), o.optJSONArray("inputs")?.strings() ?: emptyList(), o.optBoolean("game"), o.optStr("solution"), extraFiles(o),
         )
-        "predict" -> Predict(o.getString("code"), o.getJSONArray("opts").strings(), o.getInt("ans"), o.optString("why", ""))
+        "predict" -> Predict(o.getString("code"), o.getJSONArray("opts").strings(), o.getInt("ans"), o.optString("why", ""), extraFiles(o))
         "fill" -> Fill(o.getString("prompt"), o.getString("code"), o.getJSONArray("blanks").strings(), o.getJSONArray("extra").strings())
         "order" -> Order(o.getString("prompt"), o.getJSONArray("lines").strings())
         "bug" -> Bug(o.getString("prompt"), o.getJSONArray("lines").strings(), o.getInt("bad"), o.getString("why"))

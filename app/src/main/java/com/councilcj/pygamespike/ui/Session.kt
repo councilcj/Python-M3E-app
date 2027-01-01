@@ -315,7 +315,7 @@ private fun PredictStep(s: Predict, vm: AppViewModel, onDone: (Boolean) -> Unit)
     var shakeN by remember { mutableIntStateOf(0) }
     var lastWrong by remember { mutableIntStateOf(-1) }
     var result by remember { mutableStateOf<RunResult?>(null) }
-    LaunchedEffect(solved) { if (solved) result = vm.runner.run(s.code) }
+    LaunchedEffect(solved) { if (solved) result = vm.runner.run(s.code, cwd = vm.sandbox("predict_${s.code.hashCode()}", s.files).absolutePath) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("What will this print? 🔮", style = MaterialTheme.typography.headlineMedium)
         CodeBlock(s.code)
@@ -558,12 +558,12 @@ private fun CodeStepView(s: CodeStep, vm: AppViewModel, gameName: String, onDone
             if (hint && s.hint.isNotEmpty()) Text("💡 " + s.hint, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.secondary)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (s.game) {
-                    BouncyButton("Run game 🎮", { vm.launchGame(ctx, "${gameName}_${s.starter.hashCode()}", code); launched = true }, Modifier.weight(1f))
+                    BouncyButton("Run game 🎮", { vm.launchGame(ctx, "${gameName}_${s.starter.hashCode()}", code, s.files); launched = true }, Modifier.weight(1f))
                 } else {
                     BouncyButton(if (running) "Running…" else "Run ▶", {
                         running = true; nudge = null
                         scope.launch {
-                            val r = vm.runner.run(code, s.inputs)
+                            val r = vm.runner.run(code, s.inputs, cwd = vm.sandbox("step_${s.starter.hashCode()}", s.files).absolutePath)
                             result = r; running = false
                             when {
                                 r.ok && matches(r.stdout) -> { passed = true; burst++; fx.success(ctx) }
