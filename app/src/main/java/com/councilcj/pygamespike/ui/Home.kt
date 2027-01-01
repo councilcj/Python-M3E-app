@@ -1,6 +1,9 @@
 package com.councilcj.pygamespike.ui
 
+import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.material.BottomNavigationItem
 import androidx.compose.foundation.clickable
@@ -236,6 +239,23 @@ private fun DrillTab(s: UserState, due: Int, onDrill: (Boolean) -> Unit) {
 @Composable
 private fun MeTab(vm: AppViewModel, s: UserState, onReset: () -> Unit) {
     val ctxForDevice = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var backupMsg by remember { mutableStateOf<String?>(null) }
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            backupMsg = try {
+                val text = vm.exportProgress()
+                ctxForDevice.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+                "Saved. Keep this file: it restores your progress even after a reinstall."
+            } catch (e: Exception) { "Couldn't save: ${e.message}" }
+        }
+    }
+    val loadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            val text = try { ctxForDevice.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: "" } catch (_: Exception) { "" }
+            backupMsg = vm.importProgress(text) ?: "Progress restored."
+        }
+    }
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text("Settings ⚙️", style = MaterialTheme.typography.headlineLarge)
@@ -269,11 +289,20 @@ private fun MeTab(vm: AppViewModel, s: UserState, onReset: () -> Unit) {
                 (if (device.signs.isNotEmpty()) " (${device.signs.joinToString(", ")})." else "."),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
         )
+        Text("Progress backup", style = MaterialTheme.typography.titleLarge)
+        Text("Updates keep your progress automatically. To be safe before a reinstall or a new phone, save a progress file and restore it later.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BouncyButton("Save file", { saveLauncher.launch("pydopamine-progress-${java.time.LocalDate.now()}.json") }, Modifier.weight(1f), big = false)
+            BouncyButton("Restore", { loadLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.weight(1f), big = false,
+                container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        backupMsg?.let { Text(it, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium) }
         Text("Accent color", style = MaterialTheme.typography.titleLarge)
         SwatchRow(s.seedColor) { vm.setSeed(it) }
         BouncyButton(if (confirm) "Tap again to erase progress" else "Reset progress", {
             if (confirm) { vm.reset(); onReset() } else confirm = true
         }, container = MaterialTheme.colorScheme.errorContainer, content = MaterialTheme.colorScheme.onErrorContainer, big = false)
-        Text("PyDopamine 0.4.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("PyDopamine 0.4.1", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

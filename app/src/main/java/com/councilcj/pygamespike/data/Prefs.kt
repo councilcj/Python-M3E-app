@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
@@ -107,6 +108,45 @@ class Prefs(private val ctx: Context) {
     suspend fun setGoal(g: String) { ctx.store.edit { it[kGoal] = g } }
     suspend fun setMinutes(m: Int) { ctx.store.edit { it[kMinutes] = m } }
     suspend fun setHaptics(v: Boolean) { ctx.store.edit { it[kHaptics] = v } }
+    /** Everything saved in the app's preferences as one JSON text (no secrets: the GitHub token lives elsewhere). */
+    suspend fun exportJson(): String {
+        val out = JSONObject()
+        ctx.store.data.first().asMap().forEach { (k, v) ->
+            val e = JSONObject()
+            when (v) {
+                is Boolean -> e.put("t", "b").put("v", v)
+                is Int -> e.put("t", "i").put("v", v)
+                is Long -> e.put("t", "l").put("v", v)
+                is String -> e.put("t", "s").put("v", v)
+                is Set<*> -> e.put("t", "ss").put("v", JSONArray(v.map { it.toString() }))
+                else -> return@forEach
+            }
+            out.put(k.name, e)
+        }
+        return JSONObject().put("app", "PyDopamine").put("format", 1).put("exported", System.currentTimeMillis()).put("prefs", out).toString(2)
+    }
+
+    /** Replaces the saved progress with a file made by [exportJson]. Returns an error message, or null on success. */
+    suspend fun importJson(text: String): String? {
+        val root = try { JSONObject(text) } catch (_: Exception) { return "That file isn't a PyDopamine progress file." }
+        if (root.optString("app") != "PyDopamine" || root.optJSONObject("prefs") == null) return "That file isn't a PyDopamine progress file."
+        val o = root.getJSONObject("prefs")
+        ctx.store.edit { p ->
+            p.clear()
+            o.keys().forEach { name ->
+                val e = o.getJSONObject(name)
+                when (e.getString("t")) {
+                    "b" -> p[booleanPreferencesKey(name)] = e.getBoolean("v")
+                    "i" -> p[intPreferencesKey(name)] = e.getInt("v")
+                    "l" -> p[longPreferencesKey(name)] = e.getLong("v")
+                    "s" -> p[stringPreferencesKey(name)] = e.getString("v")
+                    "ss" -> p[stringSetPreferencesKey(name)] = e.getJSONArray("v").let { a -> List(a.length()) { a.getString(it) }.toSet() }
+                }
+            }
+        }
+        return null
+    }
+
     suspend fun setProject(v: String) { ctx.store.edit { it[kProject] = v } }
     suspend fun setBuild(repo: String, name: String, tool: String, mode: String, targets: Set<String>) {
         ctx.store.edit { it[kBRepo] = repo; it[kBName] = name; it[kBTool] = tool; it[kBMode] = mode; it[kBTargets] = targets }

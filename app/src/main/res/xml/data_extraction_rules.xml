@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: cloud backup and device-to-device transfer include progress and your projects, nothing else
+     (no lesson scratch folders, and the GitHub token is bound to this device's keystore so it is not included). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="datastore" />
+        <include domain="file" path="mygames" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="datastore" />
+        <include domain="file" path="mygames" />
+    </device-transfer>
+</data-extraction-rules>
