@@ -13,6 +13,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +37,22 @@ val LocalFx = staticCompositionLocalOf { Fx(true, true) }
 
 /** True when the lightweight Material 2 style and almost no animation should be used. */
 val LocalLowEnd = staticCompositionLocalOf { false }
+
+/** True on tablets and unfolded foldables (smallest screen width of 600dp or more), or when forced in Settings. */
+val LocalTablet = staticCompositionLocalOf { false }
+
+/** On tablets keeps a screen at a readable width, centered. On phones it does nothing. */
+@Composable
+fun TabletFrame(maxWidth: androidx.compose.ui.unit.Dp = 680.dp, content: @Composable () -> Unit) {
+    if (!LocalTablet.current) { content(); return }
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+    ) {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.widthIn(max = maxWidth).fillMaxHeight(),
+        ) { content() }
+    }
+}
 
 /** Rounded corners: big and friendly normally, flat 4dp (Material 2 style) in low-end mode. */
 @Composable

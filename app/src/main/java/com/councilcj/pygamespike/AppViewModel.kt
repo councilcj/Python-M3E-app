@@ -46,6 +46,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { prefs.setBuild(repo, name, tool, mode, targets) }
     suspend fun exportProgress(): String = prefs.exportJson()
     suspend fun importProgress(text: String): String? = prefs.importJson(text)
+    fun setLayout(v: String) = viewModelScope.launch { prefs.setLayout(v) }
     fun setPerf(v: String) = viewModelScope.launch { prefs.setPerf(v) }
     fun setSound(v: Boolean) = viewModelScope.launch { prefs.setSound(v) }
     fun saveIde(code: String) = viewModelScope.launch { prefs.saveIde(code) }

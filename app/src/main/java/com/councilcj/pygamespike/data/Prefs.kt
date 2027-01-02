@@ -45,6 +45,7 @@ data class UserState(
     val haptics: Boolean = true,
     val sound: Boolean = true,
     val perf: String = "auto", // auto | full | low
+    val layout: String = "auto", // auto | phone | tablet
     val srs: Map<String, SrsCard> = emptyMap(),
     val ideCode: String = DEFAULT_IDE_CODE,
     val project: String = "",
@@ -69,6 +70,7 @@ class Prefs(private val ctx: Context) {
     private val kIde = stringPreferencesKey("ide_code")
     private val kSound = booleanPreferencesKey("sound")
     private val kPerf = stringPreferencesKey("perf")
+    private val kLayout = stringPreferencesKey("layout")
     private val kSrs = stringPreferencesKey("srs")
     private val kProject = stringPreferencesKey("project")
     private val kBRepo = stringPreferencesKey("b_repo")
@@ -92,6 +94,7 @@ class Prefs(private val ctx: Context) {
             haptics = p[kHaptics] ?: d.haptics,
             sound = p[kSound] ?: d.sound,
             perf = p[kPerf] ?: d.perf,
+            layout = p[kLayout] ?: d.layout,
             srs = parseSrs(p[kSrs]),
             ideCode = p[kIde] ?: d.ideCode,
             project = p[kProject] ?: d.project,
@@ -151,6 +154,7 @@ class Prefs(private val ctx: Context) {
     suspend fun setBuild(repo: String, name: String, tool: String, mode: String, targets: Set<String>) {
         ctx.store.edit { it[kBRepo] = repo; it[kBName] = name; it[kBTool] = tool; it[kBMode] = mode; it[kBTargets] = targets }
     }
+    suspend fun setLayout(v: String) { ctx.store.edit { it[kLayout] = v } }
     suspend fun setPerf(v: String) { ctx.store.edit { it[kPerf] = v } }
     suspend fun setSound(v: Boolean) { ctx.store.edit { it[kSound] = v } }
     suspend fun saveIde(code: String) { ctx.store.edit { it[kIde] = code } }

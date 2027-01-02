@@ -26,6 +26,8 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -78,10 +80,41 @@ fun HomeScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val due = dueCount(s)
     val low = LocalLowEnd.current
+    val tablet = LocalTablet.current
+    val items = listOf("🗺️" to "Path", "🧠" to "Drill", "🛠️" to "Workshop", "⚙️" to "Me")
+    val body: @Composable () -> Unit = {
+        when (tab) {
+            0 -> PathTab(s, onOpenLesson, onOpenBoss)
+            1 -> DrillTab(s, due, onOpenDrill)
+            2 -> WorkshopTab(onOpenTool)
+            else -> MeTab(vm, s, onReset)
+        }
+    }
+    if (tablet) {
+        // Tablet: side navigation rail, content kept to a readable width.
+        Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
+            NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                Spacer(Modifier.weight(1f))
+                items.forEachIndexed { i, (icon, label) ->
+                    NavigationRailItem(
+                        selected = tab == i, onClick = { tab = i }, label = { Text(label) },
+                        icon = {
+                            if (i == 1 && due > 0) BadgedBox(badge = { Badge { Text("$due") } }) { Text(icon, style = MaterialTheme.typography.titleLarge) }
+                            else Text(icon, style = MaterialTheme.typography.titleLarge)
+                        },
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+            }
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = 780.dp).fillMaxHeight()) { body() }
+            }
+        }
+        return
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            val items = listOf("🗺️" to "Path", "🧠" to "Drill", "🛠️" to "Workshop", "⚙️" to "Me")
             if (low) {
                 // Real Material Design 2 bottom navigation (flat, elevated surface).
                 androidx.compose.material.BottomNavigation(backgroundColor = Color(0xFF1E1E1E), contentColor = Color.White, elevation = 8.dp) {
@@ -112,14 +145,7 @@ fun HomeScreen(
             }
         },
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
-            when (tab) {
-                0 -> PathTab(s, onOpenLesson, onOpenBoss)
-                1 -> DrillTab(s, due, onOpenDrill)
-                2 -> WorkshopTab(onOpenTool)
-                else -> MeTab(vm, s, onReset)
-            }
-        }
+        Box(Modifier.padding(pad).fillMaxSize()) { body() }
     }
 }
 
@@ -273,6 +299,17 @@ private fun MeTab(vm: AppViewModel, s: UserState, onReset: () -> Unit) {
                 Switch(s.useDynamic, { vm.setDynamic(it) })
             }
         }
+        val screenW = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp
+        Text("Layout", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("auto" to "Auto", "phone" to "Phone", "tablet" to "Tablet").forEach { (id, label) ->
+                BouncyButton(label, { vm.setLayout(id) }, big = false,
+                    container = if (s.layout == id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    content = if (s.layout == id) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("Tablet layout uses a side rail and keeps text at a readable width. Auto switches on at 600dp or wider; this screen is ${screenW}dp.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         val device = remember { com.councilcj.pygamespike.data.DeviceProfile.detect(ctxForDevice) }
         Text("Performance", style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -303,6 +340,6 @@ private fun MeTab(vm: AppViewModel, s: UserState, onReset: () -> Unit) {
         BouncyButton(if (confirm) "Tap again to erase progress" else "Reset progress", {
             if (confirm) { vm.reset(); onReset() } else confirm = true
         }, container = MaterialTheme.colorScheme.errorContainer, content = MaterialTheme.colorScheme.onErrorContainer, big = false)
-        Text("PyDopamine 0.4.1", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("PyDopamine 0.4.2", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

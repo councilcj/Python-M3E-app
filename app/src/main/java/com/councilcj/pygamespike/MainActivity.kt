@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -41,6 +43,8 @@ import com.councilcj.pygamespike.ui.HomeScreen
 import com.councilcj.pygamespike.ui.LessonScreen
 import com.councilcj.pygamespike.ui.LocalFx
 import com.councilcj.pygamespike.ui.LocalLowEnd
+import com.councilcj.pygamespike.ui.LocalTablet
+import com.councilcj.pygamespike.ui.TabletFrame
 import com.councilcj.pygamespike.ui.OnboardingScreen
 import com.councilcj.pygamespike.ui.PyTheme
 
@@ -54,11 +58,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val st by vm.state.collectAsState()
             val s = st
+            val screenW = LocalConfiguration.current.smallestScreenWidthDp
+            val tablet = when (s?.layout) { "tablet" -> true; "phone" -> false; else -> screenW >= 600 }
             val low = when (s?.perf) { "low" -> true; "full" -> false; else -> device.lowEnd }
             PyTheme(seed = Color(s?.seedColor ?: 0xFFFF4081.toInt()), useDynamic = s?.useDynamic ?: false, lowEnd = low) {
                 // Surface provides the content colour: without it plain Text is black on our dark background.
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-                    CompositionLocalProvider(LocalFx provides Fx(s?.haptics ?: true, s?.sound ?: true), LocalLowEnd provides low) {
+                    CompositionLocalProvider(LocalFx provides Fx(s?.haptics ?: true, s?.sound ?: true), LocalLowEnd provides low, LocalTablet provides tablet) {
                         if (s == null) {
                             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
                                 Text("🐍", style = MaterialTheme.typography.displayLarge)
@@ -74,7 +80,7 @@ class MainActivity : ComponentActivity() {
                                 popExitTransition = { if (low) ExitTransition.None else fadeOut(spring(stiffness = Spring.StiffnessMedium)) + scaleOut(targetScale = 0.92f) },
                             ) {
                                 composable("onboarding") {
-                                    OnboardingScreen(vm) { nav.navigate("home") { popUpTo("onboarding") { inclusive = true } } }
+                                    TabletFrame(640.dp) { OnboardingScreen(vm) { nav.navigate("home") { popUpTo("onboarding") { inclusive = true } } } }
                                 }
                                 composable("home") {
                                     HomeScreen(
@@ -86,14 +92,14 @@ class MainActivity : ComponentActivity() {
                                         onReset = { nav.navigate("onboarding") { popUpTo("home") { inclusive = true } } },
                                     )
                                 }
-                                composable("lesson/{id}") { e -> LessonScreen(vm, e.arguments?.getString("id") ?: "") { nav.popBackStack() } }
-                                composable("boss/{n}") { e -> BossScreen(vm, e.arguments?.getString("n")?.toIntOrNull() ?: 1) { nav.popBackStack() } }
-                                composable("ide") { IdeScreen(vm) { nav.popBackStack() } }
-                                composable("studio") { StudioScreen(vm) { nav.popBackStack() } }
-                                composable("terminal") { TerminalScreen(vm) { nav.popBackStack() } }
-                                composable("compile") { BuilderScreen(vm) { nav.popBackStack() } }
-                                composable("root") { RootScreen(vm) { nav.popBackStack() } }
-                                composable("drill/{practice}") { e -> DrillScreen(vm, e.arguments?.getString("practice") == "true") { nav.popBackStack() } }
+                                composable("lesson/{id}") { e -> TabletFrame(680.dp) { LessonScreen(vm, e.arguments?.getString("id") ?: "") { nav.popBackStack() } } }
+                                composable("boss/{n}") { e -> TabletFrame(680.dp) { BossScreen(vm, e.arguments?.getString("n")?.toIntOrNull() ?: 1) { nav.popBackStack() } } }
+                                composable("ide") { TabletFrame(900.dp) { IdeScreen(vm) { nav.popBackStack() } } }
+                                composable("studio") { TabletFrame(900.dp) { StudioScreen(vm) { nav.popBackStack() } } }
+                                composable("terminal") { TabletFrame(900.dp) { TerminalScreen(vm) { nav.popBackStack() } } }
+                                composable("compile") { TabletFrame(720.dp) { BuilderScreen(vm) { nav.popBackStack() } } }
+                                composable("root") { TabletFrame(720.dp) { RootScreen(vm) { nav.popBackStack() } } }
+                                composable("drill/{practice}") { e -> TabletFrame(680.dp) { DrillScreen(vm, e.arguments?.getString("practice") == "true") { nav.popBackStack() } } }
                             }
                         }
                     }
